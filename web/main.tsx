@@ -16,7 +16,13 @@ import {
   ArrowRight,
   Send,
 } from "lucide-react";
-import { Brand, Sheet, CopyText, type Selection } from "./common";
+import {
+  Brand,
+  Sheet,
+  CopyText,
+  setStaticFiles,
+  type Selection,
+} from "./common";
 import type { Graph } from "../src/graph";
 import { Tree } from "./tree";
 import { Timeline, Find, Detail } from "./history";
@@ -27,10 +33,14 @@ import "./sources.css";
 import "./reader.css";
 const Globe = lazy(() => import("./globe").then((m) => ({ default: m.Globe })));
 const views = ["Tree", "Timeline", "Globe", "Sources"];
+const staticPage = document.querySelector<HTMLMetaElement>(
+  'meta[name="family-static"]',
+);
+const siteRoot = new URL("./", document.baseURI);
 type Data = {
   graph: Graph;
   attached: string[];
-  mode: "serve" | "host" | "demo";
+  mode: "serve" | "host" | "demo" | "static";
   site: {
     language?: LanguageSetting;
     start: string;
@@ -44,11 +54,11 @@ type Chunk = { label: string; url?: string };
 type Turn = { role: "user" | "assistant"; text: string; chunks?: Chunk[] };
 const migrationPrompt = () =>
   isHebrew()
-    ? "קראו את AGENTS.md ואת schema/FORMAT.md. ארגנו בתיקייה הזו את החומרים המשפחתיים שבחרתי, כולל הקבצים המקוריים, הפניות למקורות, סתירות, חיפושים קודמים והצעד הבא לכל שאלה פתוחה. שמרו על קובצי המקור, בדקו את תקינות הארכיון ודווחו מה חסר. שמרו על פרטיות החומרים."
-    : "Read AGENTS.md and schema/FORMAT.md. Organize the family materials I selected in this folder, including original files, citations, contradictions, previous searches and the next step for each open question. Preserve originals. Validate and report missing material. Keep it private.";
+    ? "קראו את AGENTS.md ואת schema/FORMAT.md. ארגנו בתיקייה הזו את החומרים המשפחתיים שבחרתי, כולל הקבצים המקוריים, הפניות למקורות, סתירות, חיפושים קודמים והצעד הבא לכל שאלה פתוחה. שמרו על קובצי המקור, בדקו את תקינות הארכיון ותעדו מה חסר בקובץ MIGRATION.md. שמרו על פרטיות החומרים."
+    : "Read AGENTS.md and schema/FORMAT.md. Organize the family materials I selected in this folder, including original files, citations, contradictions, previous searches and the next step for each open question. Preserve originals. Validate the files and document any gaps in MIGRATION.md. Keep it private.";
 async function request(path: string, body?: object) {
   const r = await fetch(
-    "/api/" + path,
+    staticPage && path === "tree" ? "./tree.json" : "/api/" + path,
     body
       ? {
           method: "POST",
@@ -94,6 +104,7 @@ function App() {
     request("tree")
       .then((d) => {
         initialLanguage(d.graph.title, d.site.language);
+        if (staticPage) setStaticFiles(d.graph);
         set(d);
       })
       .catch((e) => err(e.message));
@@ -171,7 +182,12 @@ function Explorer({
     [draft, write] = useState(""),
     [turns, chat] = useState<Turn[]>([]);
   const read = () => {
-    const [v, f, kind, id] = location.hash.slice(1).split("/");
+    const [v, f, hashKind, hashId] = location.hash.slice(1).split("/");
+    const [kind, id] = hashKind
+      ? [hashKind, hashId]
+      : staticPage
+        ? location.pathname.slice(siteRoot.pathname.length).split("/")
+        : [];
     const page = views.includes(v) || v === "Fan" ? v : site.start;
     // Tree is the section. A saved #Tree/<person> link requests the classic layout.
     const classic = v === "Tree" && !!f;
@@ -203,7 +219,12 @@ function Explorer({
     window.history.replaceState(
       null,
       "",
-      "#" + [v, f, ...(last ? [last.kind, last.id] : [])].join("/"),
+      staticPage
+        ? new URL(
+            (last ? last.kind + "/" + last.id + "/" : "") + "#" + v + "/" + f,
+            siteRoot,
+          ).href
+        : "#" + [v, f, ...(last ? [last.kind, last.id] : [])].join("/"),
     );
     update({ view: v, focus: f, history: h });
     open("");
@@ -296,8 +317,8 @@ function Explorer({
     <main className="explorer" data-accent={site.accent} data-view={view}>
       <header>
         <div className="familyTitle">
-          <a href="/" aria-label={ui("Home")}>
-            <img src="/swallow.svg" alt="" />
+          <a href="./" aria-label={ui("Home")}>
+            <img src="./swallow.svg" alt="" />
           </a>
           <div>
             <strong dir="auto">{g.title}</strong>
@@ -305,7 +326,7 @@ function Explorer({
               {ui(
                 mode === "demo"
                   ? "Fictional example"
-                  : mode === "host"
+                  : mode === "host" || mode === "static"
                     ? "Family edition"
                     : "Private preview",
               )}

@@ -1,11 +1,12 @@
 import { existsSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { check, counts, empty, merge } from "./graph.ts";
+import { check, counts, empty, groups, merge, project } from "./graph.ts";
 import {
   create,
   load,
   filtered,
+  verifyFiles,
   write,
   regular,
   home,
@@ -16,8 +17,8 @@ import { sample } from "../web/sample.ts";
 import { importGedcom } from "./gedcom.ts";
 import { proposal, serveSite } from "./server.ts";
 
-const example = () =>
-  merge(
+function example() {
+  const g = merge(
     merge(
       empty("Marin"),
       JSON.parse(JSON.stringify(sample, (_, v) => (v === "" ? undefined : v))),
@@ -56,27 +57,53 @@ const example = () =>
       },
     },
   );
+  for (const kind of groups) for (const row of g[kind]) row.published = true;
+  for (const org of g.study?.organizations || []) org.published = true;
+  return g;
+}
 const help = `init [new-folder] [--example]    Create an archive, optionally fictional
 demo                            Explore the fictional family
 serve [folder]                  Local preview of all records
-validate [folder]               Check identities, citations and files
+validate [folder] [--seal]      Check records and files, optionally save missing hashes
 schema [collection]             Print a single field specification
 import file.ged|tree.json [new-folder]
 resume [folder] [people:id|JSON]
 find [folder] [name|JSON]
 export [folder] [new.json]      Private JSON snapshot without binaries
-edition [folder] new-folder [--media]
+edition [folder] new-folder     Copy only published records and files
+build [folder] [new-folder]     Generate a static site
 host [edition]                  Serve a filtered, password-protected site
 inbox [folder]                  List pending contributions
 accept [folder] proposal-id [archive]   Save a private reported note`;
 export async function run(args: string[]) {
   const [cmd, v, w, target] = args.filter(
-    (x) => x !== "--example" && x !== "--media",
+    (x) => x !== "--example" && x !== "--media" && x !== "--seal",
   );
   const out = (data: unknown) => console.log(JSON.stringify(data, null, 2));
   const root = resolve(v || (cmd === "host" ? "edition" : "family"));
   if (!cmd || cmd === "--help") {
     console.log(help);
+    return;
+  }
+  if (cmd === "build") {
+    if (!v && !existsSync(join(root, "family.json"))) {
+      console.log(
+        "Viewer built. To generate a website run npm run build -- ARCHIVE NEW_FOLDER",
+      );
+      return;
+    }
+    const { buildSite } = await import("./static.ts");
+    out(
+      await buildSite(
+        root,
+        w || "site",
+        process.env.SITE_URL,
+        process.env.SITE_REDIRECTS,
+      ),
+    );
+    console.log(
+      "Public static files. Review before uploading. No password or server is included.",
+    );
     return;
   }
   if (cmd === "schema") {
@@ -132,7 +159,7 @@ export async function run(args: string[]) {
     if (!existsSync(join(home, "dist/index.html"))) {
       const r = spawnSync(
         process.platform === "win32" ? "npm.cmd" : "npm",
-        ["run", "build"],
+        ["run", "build:viewer"],
         { cwd: home, stdio: "inherit", shell: process.platform === "win32" },
       );
       check(r.status === 0, "Build failed. Run npm ci first.");
@@ -163,8 +190,26 @@ export async function run(args: string[]) {
   const a = load(root);
   const { graph: g } = a;
   if (cmd === "validate") {
+    const missing = g.media.filter(
+      (m) => (m.filename || m.sha256) && !a.files.has(m.id),
+    );
+    check(
+      !missing.length,
+      "Missing files: " + missing.map((m) => m.id).join(", "),
+    );
+    const unsealed = verifyFiles(a, args.includes("--seal") ? root : undefined);
+    const warnings: string[] = [];
+    const visible = project(g, warnings);
     out({
       valid: true,
+      published: {
+        ...counts(visible),
+        organizations: visible.study?.organizations?.length || 0,
+      },
+      warnings,
+      ...(args.includes("--seal")
+        ? { sealed: unsealed.length }
+        : { missingHashes: unsealed }),
       ...counts(g),
       research: Object.fromEntries(
         Object.entries(g.study || {}).map(([k, v]) => [k, v.length]),
@@ -193,10 +238,12 @@ export async function run(args: string[]) {
   }
   if (cmd === "edition") {
     check(w, "Choose a fresh destination folder.");
-    const safe = filtered(a, args.includes("--media"));
+    const warnings: string[] = [];
+    const safe = filtered(a, warnings);
+    for (const warning of warnings) console.warn(warning);
     check(
       safe.people.length,
-      "There are no eligible deceased people to share.",
+      "No published people. Set published to true on reviewed records.",
     );
     create(w, safe, { edition: a });
     out(counts(safe));
@@ -230,7 +277,7 @@ export async function run(args: string[]) {
     id: "memory-" + w,
     kind: "memory",
     people: note.person ? [note.person] : [],
-    private: true,
+    published: false,
     status: "reported",
     text: note.text,
     by: note.name,

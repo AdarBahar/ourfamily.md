@@ -26,6 +26,7 @@ const state = z.enum([
 ]);
 export const studySchemas = {
   organizations: z.strictObject({
+    published: z.boolean().optional(),
     id: key,
     name: label,
     kind: label,

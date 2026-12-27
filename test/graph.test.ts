@@ -6,6 +6,7 @@ const init = merge(empty("Family"), {
     {
       id: "parent",
       name: "One",
+      published: true,
       life: "deceased",
       sources: ["private", "memoir"],
     },
@@ -16,11 +17,12 @@ const init = merge(empty("Family"), {
   places: [{ id: "port", name: "Port" }],
   sources: [
     { id: "private", title: "notes", private: true },
-    { id: "memoir", title: "memoir" },
+    { id: "memoir", title: "memoir", published: true },
   ],
   events: [
     {
       id: "wedding",
+      published: true,
       people: ["parent"],
       kind: "marriage",
       text: "Married",
@@ -31,11 +33,12 @@ const init = merge(empty("Family"), {
   media: [
     {
       id: "photo",
+      published: true,
       people: ["parent"],
       events: ["wedding"],
       caption: "Portrait",
     },
-    { id: "record", people: ["parent"], caption: "Index" },
+    { id: "record", published: true, people: ["parent"], caption: "Index" },
   ],
 });
 test("merges preserve omitted keys and stable ids", () => {
@@ -55,14 +58,14 @@ test("strict projection omits cross-family references and private records", () =
   assert.deepEqual(safe.people[0].sources, ["memoir"]);
   assert.equal(safe.sources.length, 1);
   assert.deepEqual(
-    [safe.relationships, safe.places, safe.events, safe.media],
-    [[], [], [], []],
+    [safe.relationships, safe.places, safe.events],
+    [[], [], []],
   );
   assert.deepEqual(
-    project(init, false, true).media.map((m) => m.id),
+    project(init).media.map((m) => m.id),
     ["record"],
   );
-  assert.equal(project(init, true, true).people.length, 2);
+  assert.equal(project(init).people.length, 1);
   assert.deepEqual(merge(empty("x"), safe), safe);
 });
 test("reject cycles, duplicates, missing references and bad URLs", () => {
@@ -90,6 +93,7 @@ test("member snapshots strip original filenames, private notes and hidden places
     media: [
       {
         id: "photo",
+        published: true,
         filename: "live-name.jpg",
         people: ["parent"],
         caption: "Portrait",
@@ -97,11 +101,11 @@ test("member snapshots strip original filenames, private notes and hidden places
     ],
     notes: [
       { id: "private", people: [], private: true, text: "inbox only" },
-      { id: "general", people: [], text: "shared" },
+      { id: "general", published: true, people: [], text: "shared" },
     ],
     places: [{ id: "port", name: "Port", private: true }],
   });
-  const snapshot = project(g, true, true);
+  const snapshot = project(g);
   assert.equal(snapshot.events.length, 0);
   assert.equal(snapshot.notes.length, 1);
   assert.equal(snapshot.notes[0].id, "general");
@@ -113,14 +117,13 @@ test("member snapshots strip original filenames, private notes and hidden places
           media: [
             {
               id: "record",
+              published: true,
               filename: "live-name.jpg",
               caption: "Index",
               people: ["parent"],
             },
           ],
         }),
-        true,
-        true,
       ),
     ).includes("live-name"),
   );

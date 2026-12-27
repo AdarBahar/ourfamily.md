@@ -211,6 +211,22 @@ const events: [number, string, string, string, string, string?][] = [
 export const sample: Graph = {
   title: "The Marin family",
   root: "rosa",
+  study: {
+    organizations: [
+      {
+        id: "marin-press",
+        name: "Marin Printing House",
+        kind: "Print shop",
+        places: ["trieste"],
+        events: ["e6", "e7"],
+        sources: ["letters"],
+        connections: [
+          { person: "ada", role: "Bookkeeper" },
+          { person: "marco", role: "Printer" },
+        ],
+      },
+    ],
+  },
   people: people.map(([id, name, born, died, summary]) => ({
     id,
     name,

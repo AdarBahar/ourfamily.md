@@ -45,7 +45,7 @@ function Exhibit({ row, ctx }: { row: CatalogRow; ctx: Props }) {
     >
       <span className={"mount" + (s ? " manuscript" : "")}>
         {image ? (
-          <Scan src={file(ctx.fid, id) + "?preview=1"} />
+          <Scan src={file(ctx.fid, id, true)} />
         ) : (
           <>
             <Icon />

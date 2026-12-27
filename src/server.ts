@@ -80,7 +80,10 @@ export function application(
   const ready = () => {
     if (sample)
       return {
-        graph: { ...sample, study: undefined },
+        graph: {
+          ...sample,
+          study: { organizations: sample.study?.organizations },
+        },
         attached: sample.media.map((m) => m.id),
         files: new Map(
           sample.media.map((m) => [
@@ -95,9 +98,15 @@ export function application(
         }),
       };
     const a = load(root);
-    const graph = hosted ? filtered(a, true) : a.graph;
+    const graph = hosted ? filtered(a) : a.graph;
     // Send the display graph only. Research logs always stay off the wire.
-    const { study, ...display } = graph;
+    const { study, ...records } = graph;
+    const display = {
+      ...records,
+      ...(study?.organizations?.length && {
+        study: { organizations: study.organizations },
+      }),
+    };
     const attached = display.media
       .filter(
         (m) =>
@@ -109,7 +118,10 @@ export function application(
   };
   const release = hosted ? ready() : undefined;
   if (release)
-    check(release.graph.people.length, "No shareable deceased people.");
+    check(
+      release.graph.people.length,
+      "No published people. Set published to true on reviewed records.",
+    );
   const current = () => release || ready();
   if (!hosted) current();
   const u = new URL(origin);

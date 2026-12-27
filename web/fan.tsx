@@ -378,7 +378,7 @@ export const Fan = memo(function Fan({
             <Caption
               sector={s}
               large={compact && s.depth <= 2 && scale < 0.84}
-              portrait={photo ? file("", photo) + "?preview=1" : undefined}
+              portrait={photo ? file("", photo, true) : undefined}
             />
           </g>
         );

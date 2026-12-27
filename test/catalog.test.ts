@@ -51,14 +51,22 @@ test("hosted thumbnails require a login and approved files, preview does not dis
   const folder = mkdtempSync(join(tmpdir(), "sources-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const root = join(folder, "archive");
-  create(root, graph, { fictional: true });
+  const approved = structuredClone(graph);
+  for (const r of [
+    ...approved.people,
+    ...approved.places,
+    ...approved.events,
+    ...approved.sources,
+  ])
+    r.published = true;
+  approved.media.find((m) => m.id === "letter")!.published = true;
+  create(root, approved, { fictional: true });
   const a = load(root);
   writeFileSync(
     join(root, "family.json"),
     JSON.stringify({
       ...a.config,
       site: { start: "Sources", language: "he" },
-      shareMedia: ["letter"],
     }),
   );
   const host = "127.0.0.1:8820",

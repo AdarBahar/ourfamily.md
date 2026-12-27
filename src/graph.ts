@@ -7,7 +7,11 @@ const line = z.string().trim().min(1).max(450),
   text = z.string().trim().min(1).max(20000),
   ids = z.array(key).max(1000),
   year = z.number().int().min(-5000).max(2200);
-const record = { id: key, private: z.boolean().optional() };
+const record = {
+  id: key,
+  published: z.boolean().optional(),
+  private: z.boolean().optional(),
+};
 const cited = {
   ...record,
   sources: ids.optional(),
@@ -117,6 +121,24 @@ export const schemas = {
   }),
   media: z.strictObject({
     ...cited,
+    sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    derivedFrom: z
+      .strictObject({
+        media: key,
+        page: z.int().positive().optional(),
+        region: z
+          .tuple([
+            z.int().nonnegative(),
+            z.int().nonnegative(),
+            z.int().positive(),
+            z.int().positive(),
+          ])
+          .optional(),
+      })
+      .optional(),
     filename: z
       .string()
       .min(1)
@@ -243,7 +265,24 @@ export function merge(old: Graph, input: unknown): Graph {
     refs(item.sources, sources, item.id);
   for (const i of [...g.events, ...g.media, ...g.notes])
     refs(i.people, people, i.id);
-  for (const i of g.media) refs(i.events, events, i.id);
+  const media = new Map(g.media.map((m) => [m.id, m]));
+  const checked = new Set<string>();
+  for (const i of g.media) {
+    refs(i.events, events, i.id);
+    const path = new Set<string>();
+    let current = i;
+    while (current.derivedFrom && !checked.has(current.id)) {
+      check(!path.has(current.id), "Media derivation cycle at " + current.id);
+      path.add(current.id);
+      const parent = media.get(current.derivedFrom.media);
+      check(
+        parent,
+        "Missing original " + current.derivedFrom.media + " on " + current.id,
+      );
+      current = parent;
+    }
+    for (const id of path) checked.add(id);
+  }
   function validDate(d: z.infer<typeof dating>) {
     const n = d.normalized;
     if (n && "start" in n)
@@ -336,79 +375,107 @@ export function merge(old: Graph, input: unknown): Graph {
   );
   return g;
 }
-// Materialize the family snapshot only after the owner has inspected it.
-export function project(
-  g: Graph,
-  includeLiving = false,
-  includeFiles = false,
-): Graph {
-  const people = g.people.filter(
-    (p) => !p.private && (includeLiving || p.life === "deceased"),
-  );
-  const visible = new Set(people.map((p) => p.id));
-  const shown = (x: { private?: boolean; people: string[] }) =>
-    !x.private &&
-    x.people.length > 0 &&
-    x.people.every((id) => visible.has(id));
-  const hiddenPlaces = new Set(
-    g.places.filter((p) => p.private).map((p) => p.id),
-  );
-  const events = g.events.filter(
-    (e) =>
-      shown(e) &&
-      e.accounts?.every((a) => visible.has(a.person)) !== false &&
-      e.locations?.every((l) => !hiddenPlaces.has(l.place)) !== false,
-  );
-  const places = new Set(
-    events.flatMap((e) => e.locations?.map((l) => l.place) || []),
-  );
-  const shownEvents = new Set(events.map((e) => e.id));
-  const out: Graph = {
-    version: format,
-    title: g.title,
-    people,
-    root: visible.has(g.root || "") ? g.root : people[0]?.id,
-    relationships: g.relationships.filter(
-      (r) => !r.private && visible.has(r.from) && visible.has(r.to),
-    ),
-    notes: g.notes.filter((n) => shown(n) || (!n.private && !n.people.length)),
-    media: includeFiles
-      ? g.media.filter(
-          (m) =>
-            shown(m) && m.events?.every((id) => shownEvents.has(id)) !== false,
-        )
-      : [],
-    events,
-    places: g.places.filter((p) => places.has(p.id)),
-    sources: [] as Graph["sources"],
-  };
-  const used = new Set<string>(),
-    ok = new Set(g.sources.filter((s) => !s.private).map((s) => s.id));
-  function trim<T extends { sources?: string[] }>(x: T) {
-    return {
-      ...x,
-      sources: x.sources?.filter((s) => {
-        if (ok.has(s)) {
-          used.add(s);
-          return true;
-        }
-        return false;
+// Publication is explicit. Legacy private flags are a veto, never consent.
+type Publishable = { published?: boolean; private?: boolean };
+const approved = (row: Publishable) => row.published === true && !row.private;
+export function project(g: Graph, warnings: string[] = []): Graph {
+  const allowed = (rows: (Publishable & { id: string })[]) =>
+    new Set(rows.filter(approved).map((r) => r.id));
+  const people = allowed(g.people),
+    places = allowed(g.places),
+    sources = allowed(g.sources);
+  function keep(
+    row: Publishable & { id: string },
+    group: string,
+    dependencies: [string, string[], Set<string>][],
+  ) {
+    if (!row.published) return false;
+    const conflicts = dependencies.flatMap(([kind, ids, visible]) =>
+      ids.filter((id) => !visible.has(id)).map((id) => kind + ":" + id),
+    );
+    if (row.private) conflicts.push("private flag");
+    if (!conflicts.length) return true;
+    warnings.push(
+      group +
+        ":" +
+        row.id +
+        " withheld (" +
+        [...new Set(conflicts)].join(", ") +
+        ")",
+    );
+    return false;
+  }
+  function trim<T extends { sources?: string[] }>(x: T, ref?: string): T {
+    if (!x.sources) return x;
+    const selected = x.sources.filter((id) => sources.has(id));
+    if (ref && x.sources.length && !selected.length)
+      warnings.push(ref + " has no published citations");
+    return { ...x, sources: selected };
+  }
+  function names<T extends Person | Place>(x: T) {
+    return x.names
+      ? { ...x, names: x.names.map((n) => trim(n, "Name on " + x.id)) }
+      : x;
+  }
+  const out = empty(g.title);
+  out.people = g.people
+    .filter((p) => keep(p, "people", []))
+    .map(({ question, ...p }) => names(trim(p, "people:" + p.id)));
+  const living = out.people.filter((p) => p.life === "living");
+  if (living.length)
+    warnings.push(
+      "Review published living people: " + living.map((p) => p.id).join(", "),
+    );
+  out.root = g.root && people.has(g.root) ? g.root : out.people[0]?.id;
+  out.relationships = g.relationships
+    .filter((r) =>
+      keep(r, "relationships", [["people", [r.from, r.to], people]]),
+    )
+    .map((r) => trim(r, "relationships:" + r.id));
+  out.places = g.places.filter((p) => keep(p, "places", [])).map(names);
+  out.sources = g.sources.filter((s) => keep(s, "sources", []));
+  out.events = g.events
+    .filter((e) =>
+      keep(e, "events", [
+        [
+          "people",
+          [...e.people, ...(e.accounts || []).map((a) => a.person)],
+          people,
+        ],
+        ["places", (e.locations || []).map((l) => l.place), places],
+      ]),
+    )
+    .map((e) => ({
+      ...trim(e, "events:" + e.id),
+      ...(e.accounts && {
+        accounts: e.accounts.map((a) =>
+          trim(a, "Account on events:" + e.id + " for " + a.person),
+        ),
       }),
-    };
-  }
-  function trimNames<T extends Person | Place>(p: T) {
-    if (!p.names) return p;
-    return { ...p, names: p.names.map(trim) };
-  }
-  out.people = out.people.map(trim).map(trimNames);
-  out.places = out.places.map(trimNames);
-  out.events = out.events.map((e) => ({
-    ...trim(e),
-    accounts: e.accounts?.map(trim),
+    }));
+  const events = allowed(out.events);
+  out.notes = g.notes
+    .filter((n) => keep(n, "notes", [["people", n.people, people]]))
+    .map((n) => trim(n, "notes:" + n.id));
+  const media = g.media.filter((m) =>
+    keep(m, "media", [
+      ["people", m.people, people],
+      ["events", m.events || [], events],
+    ]),
+  );
+  const files = allowed(media);
+  out.media = media.map(({ filename, derivedFrom, ...m }) => ({
+    ...trim(m, "media:" + m.id),
+    ...(derivedFrom && files.has(derivedFrom.media) && { derivedFrom }),
   }));
-  out.media = out.media.map(({ filename, ...m }) => trim(m));
-  out.notes = out.notes.map(trim);
-  out.relationships = out.relationships.map(trim);
-  out.sources = g.sources.filter((s) => used.has(s.id));
+  const organizations = g.study?.organizations?.filter(approved).map((o) => ({
+    ...trim(o, "organizations:" + o.id),
+    events: o.events?.filter((id) => events.has(id)),
+    places: o.places?.filter((id) => places.has(id)),
+    connections: o.connections
+      ?.filter((c) => people.has(c.person))
+      .map((c) => trim(c, "Connection on organizations:" + o.id)),
+  }));
+  if (organizations?.length) out.study = { organizations };
   return out;
 }

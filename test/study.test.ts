@@ -43,13 +43,15 @@ test("resume research, inspect sources in both directions and distinguish altern
     d.find({ from: "people:ana", collection: "questions" }).total,
     1,
   );
-  for (const living of [true, false])
-    for (const files of [true, false]) {
-      const shared = project(graph, living, files);
-      assert(!JSON.stringify(shared).includes("Scan 18"));
-      assert.equal(new Directory(shared).resume().total, 0);
-      assert.equal(shared.study, undefined);
-    }
+  assert.ok(
+    d
+      .resume({ subject: "people:ana" })
+      .result[0].readings.some((r) => r.ref === "readings:line"),
+  );
+  const shared = project(graph);
+  assert(!JSON.stringify(shared).includes("Scan 18"));
+  assert.equal(new Directory(shared).resume().total, 0);
+  assert.equal(shared.study, undefined);
 });
 test("prevent unsupported conclusions, ambiguous IDs, circular tasks, weak negatives and rewritten history", () => {
   const change = (study: any) => merge(graph, { study });
@@ -147,14 +149,12 @@ test("10,000 people are addressable with paged traversal and historical names", 
     id: "p" + i,
     name: "Test " + i,
   }));
-  const relationships = people
-    .slice(1)
-    .map((p, i) => ({
-      id: p.id,
-      kind: "parent",
-      from: "p" + Math.floor(i / 2),
-      to: p.id,
-    }));
+  const relationships = people.slice(1).map((p, i) => ({
+    id: p.id,
+    kind: "parent",
+    from: "p" + Math.floor(i / 2),
+    to: p.id,
+  }));
   const d = new Directory(merge(empty("Load test"), { people, relationships }));
   assert.equal(
     d.find({ collection: "people", limit: 10, offset: 9990 }).nextOffset,

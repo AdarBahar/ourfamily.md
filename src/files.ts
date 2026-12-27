@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
+  openSync,
+  closeSync,
+  readSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -44,7 +48,8 @@ export const settings = z.strictObject({
       accent: "pine",
       contributions: true,
     }),
-  shareMedia: z.array(key).max(10000).default([]),
+  // Read old configurations without treating their lists as consent.
+  shareMedia: z.array(key).max(10000).optional(),
 });
 export const collections = { ...schemas, ...studySchemas };
 export type Collection = keyof typeof collections;
@@ -164,8 +169,6 @@ export function load(root: string) {
     const file = join(directory(dir), m.filename);
     if (existsSync(file)) files.set(m.id, regular(file));
   }
-  for (const id of config.shareMedia)
-    check(files.has(id), "Missing approved file " + id);
   return {
     config,
     graph,
@@ -174,23 +177,64 @@ export function load(root: string) {
   };
 }
 export type Archive = ReturnType<typeof load>;
-export function filtered(a: Archive, withFiles = false) {
-  const g = project(a.graph, false, withFiles);
-  // Free-standing research notes and open questions aren't suitable for automatic release.
-  g.notes = g.notes.filter((n) => n.people.length > 0);
-  g.people = g.people.map(({ question, ...p }) => p);
-  g.media = g.media
-    .filter((m) => a.config.shareMedia.includes(m.id))
-    .map((m) => {
-      const ext = extname(a.files.get(m.id)!).toLowerCase();
-      check(Object.hasOwn(types, ext), "Unsupported public media " + m.id);
-      return { ...m, filename: "original" + ext };
-    });
-  // Re-project after selection to drop sources used only by excluded media.
-  return merge(empty(g.title), {
-    ...g,
-    sources: project(g, false, true).sources,
+export function digest(path: string) {
+  const hash = createHash("sha256"),
+    bytes = Buffer.allocUnsafe(256 * 1024);
+  const fd = openSync(regular(path), "r");
+  try {
+    let count;
+    while ((count = readSync(fd, bytes, 0, bytes.length, null)))
+      hash.update(bytes.subarray(0, count));
+    return hash.digest("hex");
+  } finally {
+    closeSync(fd);
+  }
+}
+function verified(m: Graph["media"][number], file: string) {
+  const sha256 = digest(file);
+  check(
+    !m.sha256 || m.sha256 === sha256,
+    "Checksum mismatch for media:" + m.id,
+  );
+  return sha256;
+}
+// Only fill missing hashes on explicit request or creation, never re-baseline changes.
+export function verifyFiles(a: Archive, root?: string) {
+  const pending = [];
+  for (const m of a.graph.media) {
+    const file = a.files.get(m.id);
+    if (!file) continue;
+    const sha256 = verified(m, file);
+    if (!m.sha256) pending.push({ id: m.id, sha256 });
+  }
+  if (root)
+    for (const { id, sha256 } of pending) {
+      const file = join(root, "media", id + ".json");
+      const row = json(file);
+      check(!row.sha256, "Media changed during validation: " + id);
+      const tmp = file + ".tmp";
+      write(tmp, { ...row, sha256 });
+      renameSync(tmp, file);
+    }
+  return pending.map((p) => p.id);
+}
+export function filtered(a: Archive, warnings: string[] = []) {
+  const g = project(a.graph, warnings);
+  const originals = new Map(a.graph.media.map((m) => [m.id, m]));
+  g.media = g.media.map((m) => {
+    const file = a.files.get(m.id);
+    if (!file) {
+      check(
+        !originals.get(m.id)?.filename && !m.sha256,
+        "Missing published file " + m.id,
+      );
+      return m;
+    }
+    const ext = extname(file).toLowerCase();
+    check(Object.hasOwn(types, ext), "Unsupported public media " + m.id);
+    return { ...m, filename: "original" + ext, sha256: verified(m, file) };
   });
+  return merge(empty(g.title), g);
 }
 export function create(
   root: string,
@@ -248,7 +292,6 @@ export function create(
       version: format,
       root: g.root,
       site: source?.config.site,
-      shareMedia: source ? g.media.map((m) => m.id) : [],
     }),
   );
   for (const k of all) {
@@ -276,6 +319,7 @@ export function create(
     }
   if (source)
     for (const m of g.media) {
+      if (!m.filename) continue;
       const dir = join(tmp, "documents", m.id);
       mkdirSync(dir);
       copyFileSync(
@@ -328,6 +372,6 @@ export function create(
     join(tmp, "schema", "FORMAT.md"),
     readFileSync(join(home, "FORMAT.md"), "utf8"),
   );
-  load(tmp);
+  verifyFiles(load(tmp), tmp);
   renameSync(tmp, dest);
 }

@@ -28,6 +28,8 @@ import {
 } from "react";
 import {
   ArrowRight,
+  Share2,
+  Building2,
   Route,
   Feather,
   Flower2,
@@ -70,6 +72,12 @@ export function Find({ g, pick, portraits }: Props) {
       extra: [...(p.aliases || []), ...(p.names || []).map((n) => n.value)],
       kind: "person" as const,
       id: p.id,
+    })),
+    ...(g.study?.organizations || []).map((o) => ({
+      title: o.name,
+      extra: [o.kind, ...(o.aliases || [])],
+      kind: "organization" as const,
+      id: o.id,
     })),
     ...g.places.map((p) => ({
       title: p.name,
@@ -288,7 +296,7 @@ function EventList({
                 />
               )}
             </div>
-            {scan && <Scan src={file(fid, scan.id) + "?preview=1"} />}
+            {scan && <Scan src={file(fid, scan.id, true)} />}
             <ChevronRight />
           </div>
         );
@@ -589,7 +597,7 @@ function Gallery({ rows, ctx }: { rows: Media[]; ctx: Props }) {
           onClick={() => ctx.pick("media", m.id)}
         >
           {ctx.attached.includes(m.id) && isImage(m) ? (
-            <Scan src={file(ctx.fid, m.id) + "?preview=1"} />
+            <Scan src={file(ctx.fid, m.id, true)} />
           ) : (
             <BookOpen />
           )}
@@ -611,17 +619,38 @@ function Evidence({ refs, ctx }: { refs?: string[]; ctx: Props }) {
             key={s.id}
             onClick={() => ctx.pick("source", s.id)}
           >
-            {image ? (
-              <Scan src={file(ctx.fid, image) + "?preview=1"} />
-            ) : (
-              <BookOpen />
-            )}
+            {image ? <Scan src={file(ctx.fid, image, true)} /> : <BookOpen />}
             <bdi>{s.title}</bdi>
             {s.repository && <small dir="auto">{s.repository}</small>}
           </button>
         );
       })}
     </Shelf>
+  );
+}
+function ShareFile({ url, name }: { url: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!navigator.canShare || !navigator.share) return null;
+  return (
+    <button
+      className="soft"
+      type="button"
+      onClick={async () => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw Error();
+          const blob = await res.blob();
+          const files = [new File([blob], name, { type: blob.type })];
+          if (!navigator.canShare({ files })) throw Error();
+          await navigator.share({ files });
+        } catch (e) {
+          if (!(e instanceof Error && e.name === "AbortError")) setFailed(true);
+        }
+      }}
+    >
+      <Share2 />
+      {ui(failed ? "Download to share" : "Share file")}
+    </button>
   );
 }
 export function Detail({
@@ -672,7 +701,7 @@ export function Detail({
     setZoom(1);
   }, [id, kind]);
   const relatedEvents = (ids: Set<string>, m?: Media) => {
-    const events = g.events.filter((e) => ids.has(e.id));
+    const events = g.events.filter((e) => ids.has(e.id)).sort(ordered);
     const shared = !!m && shareCitation(m, events);
     if (!events.length) return null;
     return (
@@ -683,7 +712,83 @@ export function Detail({
       </Section>
     );
   };
+  const orgs = g.study?.organizations || [];
+  const linked = orgs.filter((o) =>
+    kind === "person"
+      ? o.connections?.some((c) => c.person === id)
+      : kind === "event"
+        ? o.events?.includes(id)
+        : kind === "place"
+          ? o.places?.includes(id)
+          : kind === "source" &&
+            (o.sources?.includes(id) ||
+              o.connections?.some((c) => c.sources?.includes(id))),
+  );
   function detail() {
+    if (kind === "organization") {
+      const o = orgs.find((o) => o.id === id);
+      if (!o) return;
+      return (
+        <>
+          <div className="recordIntro">
+            <h1 dir="auto">{o.name}</h1>
+            <div className="placeSubtitle">
+              {[o.kind, ...(o.aliases || [])].map((v, i) => (
+                <bdi key={i}>{v}</bdi>
+              ))}
+            </div>
+            {o.note && <p dir="auto">{o.note}</p>}
+            {o.places?.map((place) => (
+              <button
+                key={place}
+                className="row"
+                onClick={() => pick("place", place)}
+              >
+                <MapPin />
+                <bdi>{g.places.find((p) => p.id === place)?.name}</bdi>
+                <ChevronRight />
+              </button>
+            ))}
+            <CopyText text={location.href} label="Copy link" />
+          </div>
+          <Shelf title={ui("People")}>
+            {o.connections?.map((c, i) => (
+              <button
+                className="relativeLink"
+                key={i}
+                onClick={() => pick("person", c.person)}
+              >
+                <Face portraits={ctx.portraits} id={c.person} />
+                <span>
+                  <strong dir="auto">
+                    {g.people.find((p) => p.id === c.person)?.name}
+                  </strong>
+                  <small dir="auto">
+                    {[c.role, c.status && ui(c.status)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </Shelf>
+          {relatedEvents(new Set(o.events))}
+          <Gallery
+            rows={g.media.filter((m) =>
+              m.events?.some((e) => o.events?.includes(e)),
+            )}
+            ctx={ctx}
+          />
+          <Evidence
+            ctx={ctx}
+            refs={[
+              ...(o.sources || []),
+              ...(o.connections || []).flatMap((c) => c.sources || []),
+            ]}
+          />
+        </>
+      );
+    }
     if (kind === "person") {
       const p = g.people.find((p) => p.id === id);
       if (!p) return;
@@ -728,7 +833,7 @@ export function Detail({
                 className={"coverScan " + (cover.kind || "")}
                 onClick={() => pick("media", cover.id)}
               >
-                <Scan src={file(ctx.fid, cover.id) + "?preview=1"} alt="" />
+                <Scan src={file(ctx.fid, cover.id, true)} alt="" />
                 <span>
                   <bdi>{cover.caption}</bdi>
                   <ArrowRight />
@@ -856,6 +961,7 @@ export function Detail({
               </div>
             )}
           </div>
+          <CopyText text={location.href} label="Copy link" />
           {events.length ? (
             <Section title={ui("What happened here")}>
               <EventList events={events} ctx={ctx} compact place={id} />
@@ -897,6 +1003,7 @@ export function Detail({
               </button>
             ))}
             <Provenance status={e.status} ctx={ctx} refs={eventRefs(e)} />
+            <CopyText text={location.href} label="Copy link" />
           </div>
           {e.accounts
             ?.filter((a) => a.text !== e.text || !e.people.includes(a.person))
@@ -1045,9 +1152,26 @@ export function Detail({
                 {ui("Download")}
               </a>
             )}
+            {ctx.attached.includes(id) && (
+              <ShareFile key={id} url={url} name={m.filename || m.id} />
+            )}
             <CopyText label="Copy link" text={location.href} />
           </div>
         </div>
+        {m.derivedFrom && (
+          <button
+            className="row"
+            onClick={() => pick("media", m.derivedFrom!.media)}
+          >
+            <BookOpen />
+            <bdi>
+              {ui("Original document")}
+              {m.derivedFrom.page &&
+                " · " + ui("Page") + " " + m.derivedFrom.page}
+            </bdi>
+            <ChevronRight />
+          </button>
+        )}
         {m.transcription && (
           <Section title={ui("Transcription")}>
             <p dir="auto">{m.transcription}</p>
@@ -1124,6 +1248,22 @@ export function Detail({
         </div>
         <div className="content story" key={kind + "/" + id}>
           {detail() || <p>{ui("This record isn’t in the current version.")}</p>}
+          <Shelf title={ui("Organizations")}>
+            {linked.map((o) => (
+              <button key={o.id} onClick={() => pick("organization", o.id)}>
+                <Building2 />
+                <bdi>{o.name}</bdi>
+                <small dir="auto">
+                  {kind === "person"
+                    ? o.connections
+                        ?.filter((c) => c.person === id)
+                        .map((c) => c.role)
+                        .join(" · ")
+                    : o.kind}
+                </small>
+              </button>
+            ))}
+          </Shelf>
         </div>
       </div>
     </dialog>

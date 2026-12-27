@@ -11,7 +11,7 @@
     "ourfamily": "bin.mjs"
   },
   "scripts": {
-    "build": "node --import tsx scripts/schema.ts && node scripts/licenses.mjs && vite build web --outDir ../dist --emptyOutDir",
+    "build": "npm run build:viewer && node bin.mjs build",
     "check": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "init": "node bin.mjs init",
@@ -28,7 +28,9 @@
     "host": "node bin.mjs host",
     "export": "node bin.mjs export",
     "schema": "node bin.mjs schema",
-    "verify": "npm run check && npm run build && npm test"
+    "verify": "npm run check && npm test",
+    "build:viewer": "node --import tsx scripts/schema.ts && node scripts/licenses.mjs && vite build web --outDir ../dist --emptyOutDir",
+    "pretest": "npm run build:viewer"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.0",

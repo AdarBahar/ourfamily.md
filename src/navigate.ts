@@ -67,6 +67,7 @@ export class Directory {
         const add = (k: string, v?: string) => {
           if (v) ref(k + ":" + v);
         };
+        if ("derivedFrom" in i) add("media", i.derivedFrom?.media);
         if ("sources" in i) i.sources?.forEach((v) => add("sources", v));
         if ("people" in i) i.people.forEach((v) => add("people", v));
         if ("names" in i)
@@ -222,6 +223,14 @@ export class Directory {
           readings: of("readings").length,
           unfinishedTasks: tasks.length,
         },
+        readings: of("readings")
+          .slice(-4)
+          .map(({ id, source, locator, observation }) => ({
+            ref: "readings:" + id,
+            source,
+            locator: locator.slice(0, 180),
+            observation: observation.slice(0, 300),
+          })),
         recent: searches
           .slice(0, 4)
           .map(({ id, query, scope, outcome, resume }) => ({
@@ -231,18 +240,16 @@ export class Directory {
             outcome,
             resume: resume?.slice(0, 400),
           })),
-        tasks: tasks
-          .slice(0, 5)
-          .map(({ id, state, action, dependsOn }) => ({
-            id,
-            state,
-            action: action.slice(0, 400),
-            blockedBy: dependsOn?.filter(
-              (v) =>
-                (this.records.get("tasks:" + v) as { state?: string }).state !==
-                "resolved",
-            ),
-          })),
+        tasks: tasks.slice(0, 5).map(({ id, state, action, dependsOn }) => ({
+          id,
+          state,
+          action: action.slice(0, 400),
+          blockedBy: dependsOn?.filter(
+            (v) =>
+              (this.records.get("tasks:" + v) as { state?: string }).state !==
+              "resolved",
+          ),
+        })),
         claims: claims
           .slice(-5)
           .map(({ id, subject, predicate, state, value }) => ({

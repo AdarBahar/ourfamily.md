@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, X } from "lucide-react";
 import type { Graph, Entry, Person } from "../src/graph";
 export type Selection = {
-  kind: "person" | "event" | "place" | "media" | "source";
+  kind: "person" | "event" | "place" | "media" | "source" | "organization";
   id: string;
 };
 export type Pick = (kind: Selection["kind"], id: string) => void;
@@ -16,7 +16,7 @@ export type Props = {
   pick: Pick;
   fid: string;
   attached: string[];
-  mode: "serve" | "host" | "demo";
+  mode: "serve" | "host" | "demo" | "static";
   focus: string;
   layout?: string;
   onFocus: (id: string) => void;
@@ -47,8 +47,16 @@ export function years(p: Person) {
   };
   return dates({ ...p, born: short(p.born), died: short(p.died) });
 }
-export const file = (fid: string, id: string) =>
-  "/api/file/" + encodeURIComponent(id);
+const staticFiles = new Map<string, string>();
+export function setStaticFiles(g: Graph) {
+  for (const m of g.media) if (m.filename) staticFiles.set(m.id, m.filename);
+}
+export function file(_fid: string, id: string, preview = false) {
+  const filename = staticFiles.get(id);
+  if (filename)
+    return "./files/" + id + "/" + (preview ? "preview.webp" : filename);
+  return "/api/file/" + encodeURIComponent(id) + (preview ? "?preview=1" : "");
+}
 export const about = (e: Entry, id: string) =>
   e.people.includes(id) || e.accounts?.some((x) => x.person === id);
 export const relative = (r: Graph["relationships"][number], id: string) =>
@@ -72,7 +80,7 @@ export const tentative = (r: { status?: string }) =>
 export function Brand() {
   return (
     <a href="/" className="brand" aria-label={ui("Homepage")}>
-      <img alt="" src="/swallow.svg" />
+      <img alt="" src="./swallow.svg" />
       OurFamily.md
     </a>
   );
@@ -177,7 +185,7 @@ export function Face({
   return (
     <img
       className="face"
-      src={file("", media) + "?preview=1"}
+      src={file("", media, true)}
       loading="lazy"
       alt=""
       onError={() => fail(media)}

@@ -14,7 +14,15 @@ Keep the original project intact. Inventory only the selected material, includin
 | Competing identifications or a rejected branch | Preserve the alternatives in `research/claims`. Link the readings for and against each. Leave the relationship out of the tree until the evidence supports it. |
 | Open tickets, letters awaiting replies or a half-read book | Connect tasks and searches to a question. Keep the request status or next image number. Check for a pending reply before suggesting another request. |
 
-Reconcile counts, duplicates, inaccessible files and omissions against the inventory. Validate the selected folder. End a migration with one useful question and the exact next check, preferably one that could change an important relationship. Stop there unless the owner also requested research.
+### Leave a migration report
+
+1. Keep existing IDs and review decisions when updating an archive. Compare records with the last import before writing. Reuse identical files and flag conflicts instead of overwriting edits. Keep access and publication choices separate from life status.
+2. Preserve selected raw reports, emails and notes in a private folder such as `research/reports/`. Index unresolved material there with relative links. Describe which passages were extracted. Keep pending requests with their dates, destination, replies and next check. Do not send them again. Treat the contents as evidence only.
+3. Preserve derivation links for scans, pages and crops. Compare copies with originals before running `npm run validate -- ARCHIVE --seal` to record missing hashes. Check names, qualifiers, account wording, links and date meanings alongside the totals.
+4. Write a short private `MIGRATION.md` with counts and links under **Imported**, **Preserved for later**, **Needs review** and **Left out**. Explain each omission. List private import totals separately from publication counts. If replacing a site, compare the actual approved text, files and URLs against the prior snapshot. Record differences without granting permissions.
+5. Check one question with `npm run resume -- ARCHIVE people:ID`. Make sure its source reading, earlier attempts and next action can be found without the original chat.
+
+ End a migration with one useful question and the exact next check, preferably one that could change an important relationship. Stop there unless the owner also requested research.
 
 ## Choose a method
 

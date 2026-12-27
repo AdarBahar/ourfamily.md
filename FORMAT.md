@@ -4,15 +4,14 @@ The working archive is a folder. There is no required service, index, or hidden 
 
 ## Quick reference
 
-Start with family.json. Only version and title are required. The optional root is the person to focus on first. Settings affect the site, and shareMedia is the allowlist of media IDs for an explicit file export.
+Start with family.json. Only version and title are required. The optional root is the person to focus on first. Settings affect the site.
 
 ```json
 {
   "version": 2,
   "title": "The Marin family",
   "root": "rosa",
-  "site": { "start": "Tree", "language": "auto", "accent": "pine", "contributions": true },
-  "shareMedia": []
+  "site": { "start": "Tree", "language": "auto", "accent": "pine", "contributions": true }
 }
 ```
 
@@ -41,7 +40,7 @@ Generated folders include schema/records.json with one JSON Schema per collectio
 
 | Collection | What to store once |
 |---|---|
-| people | Display name, variants and language/script, optional time and source for each name, life status, summary. Unknown life is private by default. |
+| people | Display name, variants and language/script, optional time and source for each name, life status, summary. Life can be living, deceased or unknown even when the date is missing. |
 | relationships | Parent or guardian pointing toward child, or partner. Specify biological, adoptive, foster, step or unknown lineage only where supported. Use a reported sibling or collateral connection when the path is unknown. Derive grandparents and other paths by traversing confirmed links. |
 | events | One event with participants, their roles, sources, per-person accounts, original date and place roles. A witness is distinct from a spouse. Multiple accounts can disagree. |
 | places | One location with historical names, coordinates and precision. Only pair origin and destination on the same event. An archive's location says nothing about a person's residence. |
@@ -53,9 +52,27 @@ Use documented, reported, possible or disputed to distinguish the standing of a 
 
 Dates retain original text and optional calendar. Normalize only when a civil date is known. Use YYYY, YYYY-MM or YYYY-MM-DD. Use on/about/before/after/since/until for one date, between for uncertainty, period for duration, alternatives for competing possibilities and multiple for separate occurrences. Date filtering matches alternatives individually. It treats bounded intervals as candidates, and excludes open bounds. Legacy date/year/endYear fields remain supported. Use when alone on new events. Born and died are short display fields. Keep detailed evidence in events and claims.
 
+### Publication and media
+
+Every display record, including an organization, supports optional `published`. Only an explicit `true` selects the whole record. Omitted or false keeps it private. A legacy `private: true` still vetoes release. Relationships and files need their own approval. Life status is independent. The private person question and research log always stay out. Review embedded text, dates, aliases and scans separately.
+
+A derived image can name its immediate parent. Pages are one-based scan positions. The optional region is [x, y, width, height] in pixels from the top left of the parent image or rendered page. Omit unknown values.
+
+```json
+{
+  "id": "entry",
+  "people": ["rosa"],
+  "caption": "Register entry",
+  "filename": "entry.jpg",
+  "derivedFrom": { "media": "book", "page": 17, "region": [10, 50, 480, 96] }
+}
+```
+
+Keep the file in `documents/entry/entry.jpg`. Use `npm run validate -- family --seal` after adding files to record missing SHA-256 hashes in media JSON. Plain validation is read-only. Changed bytes fail both checks. A new derivative gets its own ID and hash. Building an edition automatically hashes its copies. Hidden originals and their pointers stay out of the edition.
+
 ## What the next researcher needs
 
-| Private collection | Purpose |
+| Research collection | Purpose |
 |---|---|
 | questions | Subjects, question, priority, state, next step or closing decision. Include each person who should find it on resume. |
 | searches | Individual attempt, timestamp, operator, repository, scope, literal query, spellings, filters, page ranges, method, outcome, result, optional cost and restart instructions. |
@@ -67,11 +84,11 @@ Dates retain original text and optional calendar. Normalize only when a civil da
 
 Log a miss when an index produces no match. A negative requires documented coverage and a positive control showing the method worked. Blocked, quota-limited, partial and pending work needs instructions to resume. Record the exact pages examined. A successful fetch alone cannot establish a reading. Record concise findings and reasons, excluding credentials and private model deliberation.
 
-Treat searches, readings, claims and external IDs as immutable by ID. Git review enforces this convention across revisions. Amend a reading or conclusion with a new ID and supersedes. Previous records remain addressable. Review claims that cite a superseded reading. The website writes only inbox proposals. A generated edition excludes all study collections and earlier revisions. The owner must still review the selected text and scans.
+Treat searches, readings, claims and external IDs as immutable by ID. Git review enforces this convention across revisions. Amend a reading or conclusion with a new ID and supersedes. Previous records remain addressable. Review claims that cite a superseded reading. The website writes only inbox proposals. A generated edition excludes earlier revisions and all study collections except approved organizations. The owner must still review the selected text and scans.
 
 ## File map and retrieval
 
-Each family collection has its own folder at the root. Each private collection goes under research/ with the same name, for example research/questions/arrival.json. Keep original bytes in documents/<media-id>/<filename>. They are never inferred from a URL. Keep copies of large originals in a backed-up location.
+Each family collection has its own folder at the root. Each research collection goes under research/ with the same name, for example research/questions/arrival.json. Keep original bytes in documents/<media-id>/<filename>. They are never inferred from a URL. Keep copies of large originals in a backed-up location.
 
 From the software checkout these commands use the default family/ folder. For another archive, replace family with its path.
 

@@ -23,7 +23,13 @@ function fixture(t: TestContext) {
     edition = join(tmp, "edition");
   const g = merge(empty("Demo"), {
     people: [
-      { id: "a", name: "Ana", life: "deceased", question: "secret question" },
+      {
+        id: "a",
+        name: "Ana",
+        published: true,
+        life: "deceased",
+        question: "secret question",
+      },
       { id: "b", name: "secret unknown" },
       { id: "c", name: "secret living", life: "living" },
     ],
@@ -54,17 +60,21 @@ test("archive round trip, filename validation, no overwrite or symlinks", (t) =>
   symlinkSync(join(root, "people", "b.json"), file);
   assert.throws(() => load(root), /regular file/);
 });
-test("media requires both explicit selection and export flag", (t) => {
+test("media requires explicit approval even with a legacy allowlist", (t) => {
   const { root, edition } = fixture(t);
   const a = load(root);
-  assert.equal(filtered(a, true).media.length, 0);
+  assert.equal(filtered(a).media.length, 0);
   writeFileSync(
     join(root, "family.json"),
     JSON.stringify({ ...a.config, shareMedia: ["photo"] }),
   );
+  assert.equal(filtered(load(root)).media.length, 0);
+  writeFileSync(
+    join(root, "media", "photo.json"),
+    JSON.stringify({ ...a.graph.media[0], published: true }),
+  );
   const updated = load(root);
-  assert.equal(filtered(updated).media.length, 0);
-  create(edition, filtered(updated, true), { edition: updated });
+  create(edition, filtered(updated), { edition: updated });
   const copy = load(edition);
   assert.doesNotMatch(JSON.stringify(copy.graph), /secret/);
   assert.equal(readFileSync(copy.files.get("photo")!, "utf8"), "fictional");
@@ -133,7 +143,7 @@ test("password gate, host and origin checks, privacy, reviewed contributions and
   const id = readdirSync(join(edition, ".inbox"))[0].slice(0, -5);
   await run(["accept", edition, id, root]);
   const note = load(root).graph.notes.find((n) => n.text === "memory")!;
-  assert.equal(note.private, true);
+  assert.equal(note.published, false);
   assert.equal(note.status, "reported");
   assert.equal(note.kind, "memory");
   assert.equal(filtered(load(root)).notes.length, 0);

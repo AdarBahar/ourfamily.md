@@ -68,15 +68,16 @@ export function importGedcom(bytes: Uint8Array) {
     title: "GEDCOM " + version,
     reference: digest,
     kind: "compiled tree",
-    private: true,
+    published: false,
   });
   g.media.push({
     id: source,
     caption: "Original GEDCOM tree",
     people: [],
-    private: true,
+    published: false,
     sources: [source],
     filename: "original.ged",
+    sha256: digest,
   });
   const study = (g.study = {
     identifiers: [] as {
@@ -96,7 +97,7 @@ export function importGedcom(bytes: Uint8Array) {
     g.sources.push({
       id: ref(n),
       title: first(n, "TITL") || n.pointer,
-      private: true,
+      published: false,
       reference: n.pointer,
     });
   }

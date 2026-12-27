@@ -67,7 +67,6 @@
         "additionalProperties": false
       },
       "shareMedia": {
-        "default": [],
         "maxItems": 10000,
         "type": "array",
         "items": {
@@ -79,8 +78,7 @@
     "required": [
       "version",
       "title",
-      "site",
-      "shareMedia"
+      "site"
     ],
     "additionalProperties": false
   },
@@ -91,6 +89,9 @@
       "id": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
+      },
+      "published": {
+        "type": "boolean"
       },
       "private": {
         "type": "boolean"
@@ -309,6 +310,9 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
       },
+      "published": {
+        "type": "boolean"
+      },
       "private": {
         "type": "boolean"
       },
@@ -379,6 +383,9 @@
       "id": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
+      },
+      "published": {
+        "type": "boolean"
       },
       "private": {
         "type": "boolean"
@@ -571,6 +578,9 @@
       "id": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
+      },
+      "published": {
+        "type": "boolean"
       },
       "private": {
         "type": "boolean"
@@ -832,6 +842,9 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
       },
+      "published": {
+        "type": "boolean"
+      },
       "private": {
         "type": "boolean"
       },
@@ -890,6 +903,9 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
       },
+      "published": {
+        "type": "boolean"
+      },
       "private": {
         "type": "boolean"
       },
@@ -909,6 +925,56 @@
           "possible",
           "disputed"
         ]
+      },
+      "sha256": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "derivedFrom": {
+        "type": "object",
+        "properties": {
+          "media": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
+          },
+          "page": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "region": {
+            "type": "array",
+            "items": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            ],
+            "additionalItems": false,
+            "minItems": 4,
+            "maxItems": 4
+          }
+        },
+        "required": [
+          "media"
+        ],
+        "additionalProperties": false
       },
       "filename": {
         "type": "string",
@@ -973,6 +1039,9 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
       },
+      "published": {
+        "type": "boolean"
+      },
       "private": {
         "type": "boolean"
       },
@@ -1036,6 +1105,9 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
+      "published": {
+        "type": "boolean"
+      },
       "id": {
         "type": "string",
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"

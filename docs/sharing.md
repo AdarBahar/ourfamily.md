@@ -19,6 +19,28 @@ Send an invited relative this prompt with the link to **your family repository**
 
 > Open the repository I shared, read OURFAMILY.md and AGENTS.md, and help me explore my branch. Ask what I remember. Show me the evidence for any conclusions. Put my corrections on a new branch, label my recollections as reported and show me the diff. Run validation from the OurFamily.md software checkout. Ask me before pushing or opening a pull request. Leave the final review to the family.
 
+## Choose the records
+
+Start locally with `npm start -- family`. That preview shows everything in the display collections. For either publishing option, set `"published": true` on each record the owner approves. A person can appear while a particular event stays private. A date written on that person's own profile will still be visible. Review names, IDs, links, prose, image metadata and originals. If a document contains private details, publish a reviewed derivative and keep the original private.
+
+Run `npm run validate -- family` to check counts, hidden dependencies and lost citations. A relationship needs both people. Events need all participants, account owners and places. Notes and files need all listed people, and files need their linked events. We omit private citations, hidden original links and unpublished organization connections. Unlinked records still need explicit approval. Published living people generate a reminder. No life status unlocks or blocks publication.
+
+**Upgrading** · Older archives still open locally. Missing flags, a death date, the old `shareMedia` list and the former `--media` switch grant no permission. Legacy `private: true` overrides approval until reviewed and removed. Recreate the selection on a copy and compare it with the last approved version, including wording, before switching. A new server cannot host an old edition with no explicit approvals. Keep the existing host running during review.
+
+## Static website
+
+```sh
+npm run build -- family site
+```
+
+The default input is `family/` and the default output is `site/`. Each build requires a fresh destination. If you have no default archive, a bare build compiles only the viewer. Serve the generated folder over HTTP to preview it. Upload only its contents to a static host such as GitHub Pages. Replace the previous output completely so withdrawn pages and files disappear. Anyone who can open the site can copy its data. There is no login, submission form or chat in this output.
+
+Links like `person/rosa/` follow stable record IDs and work under a subpath. For absolute social preview URLs, set `SITE_URL` to the final address, including any path. For an existing website, you may also supply a reviewed JSON file mapping old paths to new pages, for example `{"p/old-id/":"person/rosa/"}`. Both paths have two segments and a trailing slash. Targets must be published. Old paths are visible to visitors.
+
+```sh
+SITE_URL=https://example.org/tree/ SITE_REDIRECTS=redirects.json npm run build -- family next-site
+```
+
 ## Host an edition
 
 From the software checkout, generate a fresh folder and inspect it. This is a one-way snapshot. Keep the private master separate.
@@ -28,7 +50,7 @@ npm run edition -- family edition
 npm run validate -- edition
 ```
 
-Only people explicitly marked deceased are eligible. The filter removes private records and records with hidden participants. It cannot redact information in prose, IDs, links, image metadata or file contents. For documents, inspect and redact copies first, list the selected media IDs in family.json under shareMedia, and run `npm run edition -- family new-edition --media`. Only reviewed files should ever reach the host. Keep the edition outside dist and web/public.
+Keep the edition outside dist and web/public. Store the originals separately. Check the output before giving others access.
 
 For a local test, set FAMILY_PASSWORD to a unique passphrase of at least 16 characters in your server environment. With Bash you can enter it without leaving it in command history.
 
@@ -85,7 +107,7 @@ npm run validate -- family
 
 The last argument sets the destination. Keep it explicit so the note goes into your private archive. Both folders must use the same IDs for the people involved.
 
-Acceptance creates `family/notes/memory-PROPOSAL_ID.json` with the author, submission date, text and linked person, if any. It sets `kind` to `memory`, `status` to `reported` and `private` to `true`. The proposal in `edition/.inbox/` gets a `.reviewed` suffix. The hosted tree stays unchanged.
+Acceptance creates `family/notes/memory-PROPOSAL_ID.json` with the author, submission date, text and linked person, if any. It sets `kind` to `memory`, `status` to `reported` and `published` to `false`. The proposal in `edition/.inbox/` gets a `.reviewed` suffix. The hosted tree stays unchanged.
 
 In the example above, Marta remembers that Eva gave Rosa the music books. Accepting preserves Marta’s account. You can now ask for a photo of the inscription, cite it and update the relevant records. To share a change, review its privacy settings, generate a fresh edition and replace the hosted snapshot. Private notes stay out of new editions.
 

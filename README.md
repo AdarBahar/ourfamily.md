@@ -2,7 +2,7 @@
 
 **Turn your genealogy research into a family website you own.**
 
-Keep your family tree and original documents in a folder of plain files. Share a password-protected website where relatives can explore the family and send you corrections. The research log tells you, a cousin or your AI agent which records you checked and where to continue.
+Keep your family tree and original documents in a folder of plain files. Publish a static website or invite relatives to a password-protected site where they can send corrections. The research log tells you, a cousin or your AI agent which records you checked and where to continue.
 
 [Try the demo](#try-the-demo) · [Bring your research](#start-your-own) · [Invite relatives](#invite-your-family) · [File format](FORMAT.md)
 
@@ -54,7 +54,7 @@ Run `npm start`. It creates an empty `family/` folder on first use and opens a l
 
 Open the checkout in Codex, Claude Code or another agent with file access. Attach or select the material you want it to use, then paste this.
 
-> Read family/AGENTS.md, family/OURFAMILY.md and family/guides/research.md. Migrate the family history I shared with you into family/. First tell me what you can actually access. Preserve originals, spelling variants, sources, conflicting accounts and failed searches. Run npm run validate, reconcile the counts, list anything left out and update OURFAMILY.md. Finish with the most useful unanswered question and the exact record to check next. Keep this migration local.
+> Read family/AGENTS.md, family/OURFAMILY.md and family/guides/research.md. Migrate the family history I shared with you into family/. First tell me what you can actually access. Preserve originals, spelling variants, sources, conflicting accounts and failed searches. Run npm run validate -- family --seal, reconcile the records in MIGRATION.md and update OURFAMILY.md. Leave publication off. Finish with the most useful unanswered question and the exact record to check next. Keep this migration local.
 
 If your agent cannot read an earlier chat, export it or paste the relevant parts. Check its data sharing settings before giving it private material. You can also edit the JSON files by hand. The website reads those files and collects suggestions for review.
 
@@ -109,13 +109,20 @@ A snapshot contains the private graph and research log. It omits document bytes 
 
 ## Invite your family
 
-**Share a website.** Create a separate edition, inspect it and follow the [hosting guide](docs/sharing.md#host-an-edition) to run it behind a shared password.
+**Choose what to share.** Add `"published": true` to each reviewed record, including relationships, places, sources, files and organizations. Everything starts private. Life status makes no publication decision. Check the whole record, including any dates or names in the text. Run `npm run validate` to compare private and publishable counts.
+
+**Public website.** Run `npm run build` to generate a read-only `site/` from `family/`. Upload only the generated site. It runs under any subdirectory, with permanent links to profiles, events, organizations, places and documents. [Static hosting and redirects](docs/sharing.md#static-website)
+
+Try it with the fictional family first. Its display records are already approved.
 
 ```sh
-npm run edition -- family edition
+npm run init -- example-family --example
+npm run build -- example-family example-site
 ```
 
-The edition excludes living and unknown-status people, private records, research logs and, by default, all media. Review names, IDs, URLs, free text and any approved files before sharing. The command creates a local folder. You choose where to host it.
+**Password-protected website.** Run `npm run edition -- family edition` and follow the [hosting guide](docs/sharing.md#host-an-edition). It uses the same publication choices. Only this server version supports an inbox and optional Q&A.
+
+**Upgrading an older archive?** Previous editions and media lists need explicit review. Read [how publication changed](docs/sharing.md#choose-the-records) before replacing your existing site.
 
 **Collect a memory or correction.** A relative opens a profile, chooses [Add a memory](docs/contribute.png) and sends a text suggestion. You review it from the terminal. Accepting saves a private note marked `reported`. You decide whether to change a fact or share an updated edition. The read-only demo has no inbox. [Try the full review workflow](docs/sharing.md#review-contributions).
 
@@ -125,6 +132,6 @@ The edition excludes living and unknown-status people, private records, research
 
 ## Project
 
-Early release. The archive loads into memory. See [limits and interoperability](FORMAT.md#file-map-and-retrieval) and [contributing](CONTRIBUTING.md). After updating the software run `npm ci` and `npm run build`.
+Early release. The archive loads into memory. See [limits and interoperability](FORMAT.md#file-map-and-retrieval) and [contributing](CONTRIBUTING.md). After updating the software run `npm ci` and `npm run build:viewer`.
 
 [MIT](LICENSE) covers the software. You retain control of your family records. Check permission to redistribute material from archives. Third-party notices are [included](web/public/notices.txt).
