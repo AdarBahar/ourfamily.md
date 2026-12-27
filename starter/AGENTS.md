@@ -4,6 +4,8 @@ This folder belongs to its owner. The files are the database. You can work with 
 
 ## Start or resume
 
+For migration, a research question or a review of a family connection, use [the research guide](guides/research.md). Start with the local method that fits the evidence. Community references are optional.
+
 1. Inventory the selected material, existing people and research/questions. Say which files or conversations you can actually see. Ask for only consequential missing context. Never inspect unselected folders, credentials or unrelated chats.
 2. Before searching, read relevant research/searches, tasks, claims and readings. Look up aliases and historic place names. Check for pending requests and unexamined pages. Record the precise point to resume. A blocked archive is not evidence of absence.
 3. Use stable IDs. Search existing names, dates, relatives and external identifiers. Keep namesakes distinct until corroborated. Store uncertain identities as hypotheses. Never manufacture missing parents. Record the direct relationship when known. Derive longer paths. Label testimony, conflicting accounts and estimates accurately.

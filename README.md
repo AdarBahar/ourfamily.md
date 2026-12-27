@@ -54,7 +54,7 @@ Run `npm start`. It creates an empty `family/` folder on first use and opens a l
 
 Open the checkout in Codex, Claude Code or another agent with file access. Attach or select the material you want it to use, then paste this.
 
-> Read family/AGENTS.md and family/OURFAMILY.md. Migrate the family history I shared with you into family/. First tell me what you can actually access. Preserve the originals, spelling variants and sources. Keep competing explanations separate. Record what we searched, even unsuccessful attempts, and what to try next. Leave unknowns unknown. Run npm run validate, reconcile counts against the input, list anything left out and update OURFAMILY.md. Keep everything local. Ask me before sharing or contacting anyone.
+> Read family/AGENTS.md, family/OURFAMILY.md and family/guides/research.md. Migrate the family history I shared with you into family/. First tell me what you can actually access. Preserve originals, spelling variants, sources, conflicting accounts and failed searches. Run npm run validate, reconcile the counts, list anything left out and update OURFAMILY.md. Finish with the most useful unanswered question and the exact record to check next. Keep this migration local.
 
 If your agent cannot read an earlier chat, export it or paste the relevant parts. Check its data sharing settings before giving it private material. You can also edit the JSON files by hand. The website reads those files and collects suggestions for review.
 
@@ -65,6 +65,16 @@ npm run import -- ../tree.ged imported
 npm run validate -- imported
 npm start -- imported
 ```
+
+### Continue with your agent
+
+Open the software checkout and use `$ourfamily` in Codex or `/ourfamily` in Claude Code. Try this with the [practice archive](#resume-an-unfinished-search).
+
+> In practice/, pick up Rosa Marin’s ship search. What was already checked? Which part of the next page would help distinguish her from another R. Marin? Use only the files we have. Don't change anything.
+
+The [research guide](starter/research.md) covers nine situations, from verifying a parent to reading an unindexed register. It pairs local methods with optional community skills and guides. No third-party skills are installed. Browsing and image inspection depend on your agent.
+
+New archives include the guide at `guides/research.md`. If you already have an archive, point your agent at `starter/research.md` in this checkout. No reimport is needed.
 
 ## What's in the folder?
 

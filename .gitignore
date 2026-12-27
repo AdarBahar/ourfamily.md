@@ -1,5 +1,19 @@
 # Only track the software. Keep custom archives and snapshots out of this repo.
 /*
+!/.agents/
+!/.claude/
+/.agents/*
+/.claude/*
+!/.agents/skills/
+!/.claude/skills/
+/.agents/skills/*
+/.claude/skills/*
+!/.agents/skills/ourfamily/
+!/.claude/skills/ourfamily/
+/.agents/skills/ourfamily/*
+/.claude/skills/ourfamily/*
+!/.agents/skills/ourfamily/SKILL.md
+!/.claude/skills/ourfamily/SKILL.md
 !/.github/
 !/scripts/
 !/src/
