@@ -1,16 +1,16 @@
 # OurFamily.md
 
-**A family tree you own, with a record of how you know what you know.**
+**Turn your genealogy research into a family website you own.**
 
-Your aunt remembers a crossing in 1948. A passenger list says 1950. A cousin has already searched the first 17 pages of a register. Keep both accounts, the original scan, and a note to start on page 18. The next person or AI agent can pick up there.
+Keep your family tree and original documents in a folder of plain files. Share a password-protected website where relatives can explore the family and send you corrections. The research log tells you, a cousin or your AI agent which records you checked and where to continue.
 
-OurFamily.md turns a folder of ordinary files into a family website. Explore the tree, follow a life on the timeline, or trace a journey across the globe. Use any editor or file-capable agent. No account, database or API key required.
+[Try the demo](#try-the-demo) · [Bring your research](#start-your-own) · [Invite relatives](#invite-your-family) · [File format](FORMAT.md)
 
-![The fictional Marin family in the tree view](docs/tree.png)
+![The fictional Marin family’s ancestor fan. Hatching marks an uncertain connection.](docs/tree.png)
 
-## Try the fictional family
+## Try the demo
 
-Install [Node.js 24](https://nodejs.org/) and Git. Run these commands in a terminal.
+You need [Node.js 24](https://nodejs.org/) and Git. The demo runs locally without an account, database or API key.
 
 ```sh
 git clone https://github.com/idogoldd/ourfamily.md.git
@@ -19,21 +19,34 @@ npm ci
 npm run demo
 ```
 
-Open [127.0.0.1:8820](http://127.0.0.1:8820). Click Rosa to explore her life. Stop the demo with Ctrl+C.
+Open [127.0.0.1:8820](http://127.0.0.1:8820) and select **Rosa Marin**. Follow her 1948 crossing from Trieste to New York on the timeline, then open the letter from her mother about the three music books she packed. The family and documents are fictional. Stop the demo with Ctrl+C.
 
-<p>
-  <img src="docs/profile.png" width="31%" alt="Rosa’s life story">
-  <img src="docs/timeline.png" width="31%" alt="The family timeline">
-  <img src="docs/globe.png" width="31%" alt="The family's journey on a globe">
+<p align="center">
+  <img src="docs/phone.png" width="32%" alt="Rosa’s parents and grandparents on the mobile fan">
+  <img src="docs/profile.png" width="32%" alt="Rosa’s profile with her birth date, wedding invitation and family telegram">
+  <img src="docs/timeline.png" width="32%" alt="The timeline filtered to Rosa’s life between 1944 and 1958, with a citation for her crossing">
 </p>
 
-## Browse the evidence
+On a phone, the fan starts with up to three generations. Tap a thin outer ring to explore an older branch, or show all generations. Switch to the [classic tree](docs/classic.png) to see a partner and children.
 
-Open **Sources** to browse files and citations in a grid or list. Files and Citations have separate tabs. On narrow screens, open Filters to change the sort order or narrow the results. Search by name, place, file name, translation or archive reference. Narrow by person, type or availability. Date order uses the earliest linked event year, with undated items last.
+**One event connects the views.** Record Rosa’s crossing once. It appears in her life story, on the family timeline and on the globe. A relative can follow the citation back to the letter and see which details are still uncertain.
 
-Open a record to read a translation, zoom an image, page through a PDF or follow a link back to a person. Select **Citations** to see the complete bibliography. The gallery reads the indexed files in `media/` and references in `sources/`. Loose files in `documents/` stay out of the viewer. Shared editions still require explicit media approval.
+![The globe and journey list trace the Marin family’s moves across the Atlantic.](docs/globe.png)
 
-![The Sources gallery with fictional sample documents](docs/sources.png)
+In **Sources**, search for `three music books` to find [Ada’s letter and its translation](docs/letter.png). Filter by person, zoom in on a scan or page through a PDF. Files and citations have separate tabs so you can also record a source you haven’t obtained yet.
+
+![The Sources gallery shows six fictional records, including a telegram, an invitation and a letter.](docs/sources.png)
+
+## Resume an unfinished search
+
+Which ship brought Rosa to New York? The example researcher found an “R. Marin” on scan 17. The passenger’s occupation is on the next page. Try asking the archive where to continue.
+
+```sh
+npm run init -- practice --example
+npm run resume -- practice people:rosa
+```
+
+The command returns the open question, the arrival register searched and the next step, **scan 18**. The research log lives in the files and stays out of the family website. A new researcher can pick up the thread without the original chat.
 
 ## Start your own
 
@@ -43,7 +56,7 @@ Open the checkout in Codex, Claude Code or another agent with file access. Attac
 
 > Read family/AGENTS.md and family/OURFAMILY.md. Migrate the family history I shared with you into family/. First tell me what you can actually access. Preserve the originals, spelling variants and sources. Keep competing explanations separate. Record what we searched, even unsuccessful attempts, and what to try next. Leave unknowns unknown. Run npm run validate, reconcile counts against the input, list anything left out and update OURFAMILY.md. Keep everything local. Ask me before sharing or contacting anyone.
 
-If your agent cannot read an earlier chat, export it or paste the relevant parts. Check its data sharing settings before giving it private material. You can also edit the JSON by hand. The website is a viewer with a contribution inbox. The folder is where you edit the tree.
+If your agent cannot read an earlier chat, export it or paste the relevant parts. Check its data sharing settings before giving it private material. You can also edit the JSON files by hand. The website reads those files and collects suggestions for review.
 
 **Already have a GEDCOM?** Import into a fresh directory. The importer handles a subset of 5.5, 5.5.1 and 7.0. It saves the original and reports unmapped tags. Review relationship types, sources and media before relying on the import.
 
@@ -71,16 +84,12 @@ For an event with two participants, both profiles and the timeline use the same 
 
 Set `site.language` in the archive’s `family.json` to `"he"` for Hebrew (right to left), `"en"` for English (left to right), or `"auto"` for the default. Automatic mode follows the archive title. Before the title is available, it follows the browser language. Visitors can switch in the header, including on the password screen. Their choice takes priority and is saved in that browser for this site. Family names, accounts and documents stay in their original languages.
 
-The Tree tab opens the ancestor fan. Use its layout menu to switch to the classic tree. Links to specific classic trees still open in that layout.
-
 ### Useful commands
 
 Run from the software directory. Replace `family` with another archive path as needed.
 
 ```sh
-npm run init -- practice --example
 npm run find -- practice "Rosa"
-npm run resume -- practice people:rosa
 npm run schema -- claims
 npm run validate -- family
 npm run export -- family private-snapshot.json
@@ -90,17 +99,19 @@ A snapshot contains the private graph and research log. It omits document bytes 
 
 ## Invite your family
 
-- **For relatives who use Git**, put the family folder in its own private repository. Grant access only to people who may read its entire history. The folder includes instructions and a pull request template. [Collaboration guide](docs/sharing.md)
-- **For everyone else**, make a reviewed edition and run its password-protected site. A relative can suggest a memory or correction. The owner decides what to accept. [Hosting guide](docs/sharing.md#host-an-edition)
-- **For public sharing**, start from a fresh edition, inspect every field, and publish only the intended files in a new repository. A site password cannot protect public Git history.
+**Share a website.** Create a separate edition, inspect it and follow the [hosting guide](docs/sharing.md#host-an-edition) to run it behind a shared password.
 
 ```sh
 npm run edition -- family edition
 ```
 
-An edition excludes living and unknown-status people, private records, research logs, and by default all media. Review names, IDs, URLs and free text for personal details. This command stays on your computer.
+The edition excludes living and unknown-status people, private records, research logs and, by default, all media. Review names, IDs, URLs, free text and any approved files before sharing. The command creates a local folder. You choose where to host it.
 
-Optional [family Q&A and web search](docs/sharing.md#optional-assistant) use your own OpenAI API key and incur API charges. Visitors can submit suggestions for review. The assistant cannot write to the tree. You can use all core features with AI switched off.
+**Collect a memory or correction.** A relative opens a profile, chooses [Add a memory](docs/contribute.png) and sends a text suggestion. You review it from the terminal. Accepting saves a private note marked `reported`. You decide whether to change a fact or share an updated edition. The read-only demo has no inbox. [Try the full review workflow](docs/sharing.md#review-contributions).
+
+**Work together on the files.** If relatives want to research their own branches with an agent, give trusted collaborators access to a separate private family repository. They can propose changes through pull requests. Everyone with access can read its history. Keep personal records out of this public software repository. [Collaboration guide](docs/sharing.md#private-collaboration)
+
+**Optional family Q&A.** Enable [the assistant](docs/sharing.md#optional-assistant) with your own OpenAI API key. Visitors can ask about the archive and submit suggestions for review. The owner pays for API usage. The assistant has no write access.
 
 ## Project
 

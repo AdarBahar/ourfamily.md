@@ -54,12 +54,53 @@ The archive is mounted read-only except for the inbox. Keep the inbox backed up 
 
 ## Review contributions
 
+Relatives can submit **text** from the website without Git, an AI account or a command line. The owner reviews submissions in a terminal. The website currently has no file upload, direct tree editing or browser approval screen.
+
+<p align="center">
+  <img src="contribute.png" width="320" alt="Marta uses Add a memory to suggest a detail about Rosa’s music books">
+</p>
+
+### What a relative sees
+
+1. Open a profile and select **Add a memory**. The person is already selected. The header’s **+** button also lets you send a general family note.
+2. Enter your name and a memory or correction, up to 6,000 characters. Include a reference if you have one.
+3. Select **Send for review**. The site confirms receipt. Other visitors cannot see the submission.
+
+The name is supplied by the visitor. Everyone uses the same family password, so confirm authorship yourself when it matters.
+
+### What the owner sees
+
+Run these commands from the software checkout. Here `edition` is the reviewed copy that received the message and `family` is your private master archive.
+
 ```sh
 npm run inbox -- edition
-npm run accept -- edition PROPOSAL_ID family
 ```
 
-Review the message before accepting it. The last argument is the destination archive. Use the same person IDs as the edition. If the edition runs elsewhere, securely copy the inbox back to your local edition first. Track which proposals you reviewed before replacing the remote inbox. Acceptance creates a private, reported note and marks the local proposal reviewed. Establish the facts before updating the tree or generating another edition. Set site.contributions to false in the edition's family.json to turn off submissions.
+The inbox lists pending messages with their ID, author, text, optional person ID and submission time. Read the message and replace `PROPOSAL_ID` below with its ID.
+
+```sh
+npm run accept -- edition PROPOSAL_ID family
+npm run validate -- family
+```
+
+The last argument sets the destination. Keep it explicit so the note goes into your private archive. Both folders must use the same IDs for the people involved.
+
+Acceptance creates `family/notes/memory-PROPOSAL_ID.json` with the author, submission date, text and linked person, if any. It sets `kind` to `memory`, `status` to `reported` and `private` to `true`. The proposal in `edition/.inbox/` gets a `.reviewed` suffix. The hosted tree stays unchanged.
+
+In the example above, Marta remembers that Eva gave Rosa the music books. Accepting preserves Marta’s account. You can now ask for a photo of the inscription, cite it and update the relevant records. To share a change, review its privacy settings, generate a fresh edition and replace the hosted snapshot. Private notes stay out of new editions.
+
+**If the site runs elsewhere**, securely copy its inbox back to the corresponding local edition first. Acceptance marks only the local copy reviewed. Reconcile reviewed IDs on the host and back up the inbox separately before replacing the edition. Pending messages are limited to 500. To disable the form, set `site.contributions` to `false` in the hosted edition’s `family.json` and restart the server.
+
+### Try it locally with fictional records
+
+The built-in demo disables submissions. To try the form, create a separate practice folder and start the local preview.
+
+```sh
+npm run init -- inbox-practice --example
+npm start -- inbox-practice
+```
+
+Open [Rosa’s profile](http://127.0.0.1:8820/#Fan/rosa/person/rosa) and submit a sample. In a second terminal, run `npm run inbox -- inbox-practice`. Accept it with `npm run accept -- inbox-practice PROPOSAL_ID inbox-practice` and refresh Rosa’s profile. This exercise uses a single disposable folder for both roles. Keep this local preview off the public internet.
 
 ## Optional assistant
 
