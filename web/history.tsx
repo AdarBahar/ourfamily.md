@@ -1,3 +1,6 @@
+import { PdfReader } from "./pdf";
+import { Scan } from "./loading";
+import { forEvent, formatOf, isImage, sourceLinks } from "./catalog";
 import { decades } from "../src/dates.ts";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -43,9 +46,15 @@ export function Find({ g, pick }: Props) {
       kind: "place" as const,
       id: p.id,
     })),
+    ...g.sources.map((s) => ({
+      title: s.title,
+      extra: [s.repository, s.reference, s.citation, s.collection],
+      kind: "source" as const,
+      id: s.id,
+    })),
     ...g.media.map((m) => ({
       title: m.caption,
-      extra: [m.translation],
+      extra: [m.translation, m.filename],
       kind: "media" as const,
       id: m.id,
     })),
@@ -135,11 +144,7 @@ function EventList({
         const scan =
           !compact &&
           g.media.find(
-            (m) =>
-              attached.includes(m.id) &&
-              !["pdf", "audio"].includes(m.kind || "") &&
-              (m.events?.includes(e.id) ||
-                m.sources?.some((s) => e.sources?.includes(s))),
+            (m) => attached.includes(m.id) && isImage(m) && forEvent(m, e),
           );
         const names = e.people
           .map((id) => g.people.find((p) => p.id === id)?.name)
@@ -169,7 +174,7 @@ function EventList({
               )}
               <p dir="auto">{account?.text || e.text}</p>
             </div>
-            {scan && <img loading="lazy" src={file(fid, scan.id)} alt="" />}
+            {scan && <Scan src={file(fid, scan.id) + "?preview=1"} />}
             <ChevronRight />
           </button>
         );
@@ -274,9 +279,8 @@ function Gallery({ rows, ctx }: { rows: Media[]; ctx: Props }) {
             key={m.id}
             onClick={() => ctx.pick("media", m.id)}
           >
-            {ctx.attached.includes(m.id) &&
-            !["audio", "pdf"].includes(m.kind || "") ? (
-              <img loading="lazy" alt="" src={file(ctx.fid, m.id)} />
+            {ctx.attached.includes(m.id) && isImage(m) ? (
+              <Scan src={file(ctx.fid, m.id) + "?preview=1"} />
             ) : (
               <BookOpen />
             )}
@@ -308,12 +312,14 @@ function Evidence({ refs, ctx }: { refs: string[] | undefined; ctx: Props }) {
 }
 export function Detail({
   selected,
+  browse,
   ctx,
   back,
   close,
   add,
 }: {
   selected: Selection;
+  browse?: { index: number; count: number; jump: (i: number) => void };
   ctx: Props;
   back?: () => void;
   close: () => void;
@@ -330,6 +336,7 @@ export function Detail({
   }, []);
   useEffect(() => {
     ref.current?.scrollTo(0, 0);
+    ref.current?.querySelector(".imageBox")?.scrollTo(0, 0);
     setZoom(1);
   }, [id, kind]);
   const persons = (ids: string[]) =>
@@ -346,6 +353,15 @@ export function Detail({
           <ArrowRight />
         </button>
       ));
+  const relatedEvents = (ids: Set<string>) => {
+    const events = g.events.filter((e) => ids.has(e.id));
+    return events.length ? (
+      <>
+        <h3>Linked events</h3>
+        <EventList ctx={ctx} events={events} compact />
+      </>
+    ) : null;
+  };
   function detail() {
     if (kind === "person") {
       const p = g.people.find((p) => p.id === id);
@@ -491,11 +507,7 @@ export function Detail({
     if (kind === "event") {
       const e = g.events.find((e) => e.id === id);
       if (!e) return;
-      const rows = g.media.filter(
-        (m) =>
-          m.events?.includes(id) ||
-          m.sources?.some((s) => e.sources?.includes(s)),
-      );
+      const rows = g.media.filter((m) => forEvent(m, e));
       return (
         <>
           <h1>{words[e.kind] || e.kind}</h1>
@@ -537,9 +549,26 @@ export function Detail({
     if (kind === "source") {
       const s = g.sources.find((s) => s.id === id);
       if (!s) return;
+      const links = sourceLinks(g).get(id)!;
       return (
         <>
           <h2 dir="auto">{s.title}</h2>
+          <dl className="citationData">
+            {Object.entries({
+              Type: s.kind,
+              Repository: s.repository,
+              Collection: s.collection,
+              Reference: s.reference,
+              Accessed: s.accessed,
+            }).map(([field, value]) =>
+              value ? (
+                <div key={field}>
+                  <dt>{field}</dt>
+                  <dd dir="auto">{value}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
           {s.citation !== s.url && <p dir="auto">{s.citation}</p>}
           {s.url && (
             <a href={s.url} target="_blank" rel="noreferrer" className="soft">
@@ -550,6 +579,9 @@ export function Detail({
             rows={g.media.filter((m) => m.sources?.includes(id))}
             ctx={ctx}
           />
+          <div className="actions">{persons([...links.people])}</div>
+          {relatedEvents(links.events)}
+          <CopyText text={location.href} label="Copy link" />
         </>
       );
     }
@@ -559,14 +591,23 @@ export function Detail({
     return (
       <>
         <h2 dir="auto">{m.caption}</h2>
+        <small dir="auto">
+          {[formatOf(m), m.filename, m.status].filter(Boolean).join(" · ")}
+        </small>
         {ctx.attached.includes(id) ? (
           <>
-            {m.kind === "audio" ? (
+            {formatOf(m) === "Audio" ? (
               <audio controls src={url} />
-            ) : m.kind !== "pdf" ? (
+            ) : formatOf(m) === "Video" ? (
+              <video controls src={url} />
+            ) : formatOf(m) === "PDF" ? (
+              <PdfReader key={id} src={url} />
+            ) : isImage(m) ? (
               <>
                 <div className="imageBox">
-                  <img
+                  <Scan
+                    full
+                    key={id}
                     src={url}
                     alt={m.caption}
                     style={{ width: zoom * 100 + "%" }}
@@ -577,6 +618,7 @@ export function Detail({
                     type="button"
                     className="soft"
                     aria-label="Zoom out"
+                    disabled={zoom === 1}
                     onClick={() => setZoom(Math.max(1, zoom - 0.5))}
                   >
                     <Minus />
@@ -585,6 +627,7 @@ export function Detail({
                     type="button"
                     className="soft"
                     aria-label="Zoom in"
+                    disabled={zoom === 6}
                     onClick={() => setZoom(Math.min(6, zoom + 0.5))}
                   >
                     <Plus />
@@ -593,7 +636,7 @@ export function Detail({
               </>
             ) : null}
             <div className="actions">
-              <a className="soft" download href={url}>
+              <a className="soft" download={m.filename || m.id} href={url}>
                 <Download />
                 Download
               </a>
@@ -601,11 +644,19 @@ export function Detail({
             </div>
           </>
         ) : (
-          <p>Original file pending.</p>
+          <p>
+            The original file is missing or its format isn’t supported here.
+          </p>
         )}
-        {m.translation && <p dir="auto">{m.translation}</p>}
+        {m.translation && (
+          <>
+            <h3>Translation</h3>
+            <p dir="auto">{m.translation}</p>
+          </>
+        )}
         <div className="actions">{persons(m.people)}</div>
         <Evidence refs={m.sources} ctx={ctx} />
+        {relatedEvents(new Set(m.events))}
       </>
     );
   }
@@ -624,7 +675,27 @@ export function Detail({
     >
       <div className="surface">
         <div className="sheetbar">
-          {back ? (
+          {browse ? (
+            <div className="actions browseRecords">
+              <button
+                aria-label="Previous source"
+                disabled={browse.index === 0}
+                onClick={() => browse.jump(browse.index - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              <span aria-live="polite">
+                {browse.index + 1} of {browse.count}
+              </span>
+              <button
+                aria-label="Next source"
+                disabled={browse.index + 1 === browse.count}
+                onClick={() => browse.jump(browse.index + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+          ) : back ? (
             <button type="button" onClick={back}>
               <ChevronLeft />
               Back

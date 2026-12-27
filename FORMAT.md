@@ -16,7 +16,7 @@ Start with family.json. Only version and title are required. The optional root i
 }
 ```
 
-Choose Tree, Timeline or Globe. Choose pine, clay or ocean. Set contributions to false for read-only access. Credentials belong in the server environment.
+Choose Tree, Timeline, Globe or Sources. Choose pine, clay or ocean. Set contributions to false for read-only access. Credentials belong in the server environment.
 
 One object lives at people/rosa.json.
 

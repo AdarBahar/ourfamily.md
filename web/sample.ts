@@ -258,7 +258,7 @@ export const sample: Graph = {
     kind,
     people: p.split(" "),
     text,
-    sources: [year === 1975 ? "card" : "letters"],
+    sources: [year === 1975 ? "card" : year === 1932 ? "interview" : "letters"],
     status: year === 1975 ? "possible" : "reported",
     locations: from
       ? [
@@ -269,17 +269,88 @@ export const sample: Graph = {
   })),
   sources: [
     {
+      id: "interview",
+      title: "Marta remembers the piano",
+      kind: "Oral history",
+      repository: "Marin family archive",
+      reference: "OH-03",
+      citation:
+        "Fictional interview notes. Marta describes her mother’s first piano lesson with Eva.",
+    },
+    {
       id: "letters",
+      repository: "Marin family archive",
+      collection: "Marta’s papers",
+      reference: "Box 2",
       title: "The Marin family letters",
       citation:
         "Fictional example · Marta’s notes on letters and stories from her mother.",
     },
     {
       id: "card",
+      repository: "Marin family archive",
+      reference: "Box 1, card 7",
       title: "Postcard with an unclear signature",
       citation: "Fictional example · Lisbon, July 1975.",
     },
   ],
-  media: [],
+  media: [
+    {
+      id: "coast",
+      caption: "Postcard from Lisbon",
+      translation: "Lisbon, July 1975. The sender’s signature is unclear.",
+      kind: "document",
+      people: ["ben"],
+      status: "possible",
+      events: ["e15"],
+      sources: ["card"],
+    },
+    {
+      id: "telegram",
+      caption: "Nina’s birth telegram",
+      kind: "document",
+      people: ["paolo", "nina", "rosa"],
+      events: ["e14"],
+      sources: ["letters"],
+    },
+    {
+      id: "wedding",
+      caption: "Rosa and Paolo’s wedding invitation",
+      kind: "document",
+      people: ["rosa", "paolo"],
+      events: ["e12"],
+      sources: ["letters"],
+    },
+    {
+      id: "letter",
+      caption: "Ada’s letter to Rosa",
+      kind: "document",
+      people: ["ada", "rosa"],
+      events: ["e10"],
+      sources: ["letters"],
+      translation:
+        "Dearest Rosa, I put the three music books at the bottom of your suitcase, under the blue dress. The letter is in the front pocket. Write as soon as you get to New York. Eva is waiting for your news. With all my love, Mother.",
+    },
+    {
+      id: "concert",
+      caption: "Chamber orchestra program",
+      kind: "document",
+      people: ["paolo"],
+      events: ["e9"],
+      sources: ["letters"],
+      translation:
+        "Buenos Aires, 1947. Chamber orchestra. Paolo Serra, cello. Concert program.",
+    },
+    {
+      id: "press",
+      caption: "Marin print shop price list",
+      kind: "document",
+      people: ["marco"],
+      events: ["e6"],
+      sources: ["letters"],
+      translation:
+        "Commercial printing and invitations. Marin printing house, Via San Nicolò, Trieste. Price list, 1921.",
+    },
+  ].map((m) => ({ ...m, filename: m.id + ".jpg" })) as Graph["media"],
   notes: [],
 };

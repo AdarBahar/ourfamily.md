@@ -30,7 +30,8 @@
             "enum": [
               "Tree",
               "Timeline",
-              "Globe"
+              "Globe",
+              "Sources"
             ]
           },
           "accent": {

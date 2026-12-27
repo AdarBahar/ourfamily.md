@@ -93,6 +93,7 @@ export async function run(args: string[]) {
       create(
         folder,
         args.includes("--example") ? example() : empty("My family"),
+        { fictional: args.includes("--example") },
       );
     else {
       check(v, "Choose an input GEDCOM or JSON file");

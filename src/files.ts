@@ -26,7 +26,7 @@ import {
 import { studyGroups, studySchemas, key } from "./study.ts";
 
 export const home = fileURLToPath(new URL("..", import.meta.url));
-const views = z.enum(["Tree", "Timeline", "Globe"]);
+const views = z.enum(["Tree", "Timeline", "Globe", "Sources"]);
 export const settings = z.strictObject({
   version: z.literal(format),
   title: z.string().trim().min(1).max(450),
@@ -191,6 +191,7 @@ export function create(
   g: Graph,
   options: {
     edition?: Archive;
+    fictional?: boolean;
     original?: { id: string; bytes: Uint8Array; report: unknown };
   } = {},
 ) {
@@ -257,6 +258,16 @@ export function create(
     }
   }
   mkdirSync(join(tmp, "documents"));
+  if (options.fictional)
+    for (const m of g.media) {
+      const dir = join(tmp, "documents", m.id);
+      mkdirSync(dir);
+      copyFileSync(
+        regular(join(home, "test/fixtures", m.id + ".jpg")),
+        join(dir, m.filename!),
+        constants.COPYFILE_EXCL,
+      );
+    }
   if (source)
     for (const m of g.media) {
       const dir = join(tmp, "documents", m.id);

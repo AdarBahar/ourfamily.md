@@ -27,6 +27,14 @@ Open [127.0.0.1:8820](http://127.0.0.1:8820). Click Rosa to explore her life. St
   <img src="docs/globe.png" width="31%" alt="The family's journey on a globe">
 </p>
 
+## Browse the evidence
+
+Open **Sources** to browse files and citations in a grid or list. The overview shows each file once, plus citations without a linked file. Search by name, place, file name, translation or archive reference. Narrow by person, type or availability. Date order uses the earliest linked event year, with undated items last.
+
+Open a record to read a translation, zoom an image, page through a PDF or follow a link back to a person. Select **Citations** to see the complete bibliography. The gallery reads the indexed files in `media/` and references in `sources/`. Loose files in `documents/` stay out of the viewer. Shared editions still require explicit media approval.
+
+![The Sources gallery with fictional sample documents](docs/sources.png)
+
 ## Start your own
 
 Run `npm start`. It creates an empty `family/` folder on first use and opens a local server. Refresh the page after edits. Your private archive lives outside the software's tracked files. Back up the entire folder, including original documents.

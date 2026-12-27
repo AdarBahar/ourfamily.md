@@ -11,6 +11,7 @@ export type Props = {
   pick: Pick;
   fid: string;
   attached: string[];
+  mode:"serve"|"host"|"demo";
   focus: string;
   onFocus: (id: string) => void;
 };

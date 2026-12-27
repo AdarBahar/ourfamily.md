@@ -81,8 +81,13 @@ export function application(
     if (sample)
       return {
         graph: { ...sample, study: undefined },
-        attached: [],
-        files: new Map<string, string>(),
+        attached: sample.media.map((m) => m.id),
+        files: new Map(
+          sample.media.map((m) => [
+            m.id,
+            join(home, "test/fixtures", m.id + ".jpg"),
+          ]),
+        ),
         config: settings.parse({
           version: 2,
           title: sample.title,
@@ -168,12 +173,24 @@ export function application(
     const { graph, config, attached } = current();
     return c.json({ graph, site: config.site, attached, mode, ai, web });
   });
-  app.get("/api/file/:id", (c) => {
+  app.get("/api/file/:id", async (c) => {
     const { attached, files } = current(),
       id = c.req.param("id");
     if (!attached.includes(id)) return c.notFound();
     const path = regular(files.get(id)!);
     const type = types[extname(path).toLowerCase()];
+    if (c.req.query("preview") === "1") {
+      if (!type?.startsWith("image/")) return c.notFound();
+      const { default: sharp } = await import("sharp");
+      const preview = await sharp(path, { limitInputPixels: 80000000 })
+        .rotate()
+        .resize(720, 540, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer();
+      return new Response(new Uint8Array(preview), {
+        headers: { "Content-Type": "image/webp" },
+      });
+    }
     return new Response(new Uint8Array(readFileSync(path)), {
       headers: {
         "Content-Type": type,

@@ -12,9 +12,12 @@ import { Brand, Sheet, CopyText, type Selection } from "./common";
 import type { Graph } from "../src/graph";
 import { Tree } from "./tree";
 import { Timeline, Find, Detail } from "./history";
+import { Sources } from "./sources";
+import { Loading } from "./loading";
 import "./style.css";
+import "./sources.css";
 const Globe = lazy(() => import("./globe").then((m) => ({ default: m.Globe })));
-const views = ["Tree", "Timeline", "Globe"];
+const views = ["Tree", "Timeline", "Globe", "Sources"];
 type Data = {
   graph: Graph;
   attached: string[];
@@ -52,22 +55,23 @@ function App() {
       .catch((e) => err(e.message));
   }, []);
   if (data) return <Explorer data={data} />;
+  const route = location.hash.slice(1).split("/")[0];
+  if (!error)
+    return <Loading header view={views.includes(route) ? route : "Tree"} />;
   return (
     <main className="front entrance">
       <header>
         <Brand />
       </header>
-      {error && error !== "locked" ? (
+      {error !== "locked" ? (
         <div className="paper">
           <p role="alert">{error}</p>
           <button className="solid" onClick={() => location.reload()}>
             Try again
           </button>
         </div>
-      ) : error ? (
-        <Unlock />
       ) : (
-        <p>Opening the archive…</p>
+        <Unlock />
       )}
     </main>
   );
@@ -118,14 +122,19 @@ function Explorer({ data }: { data: Data }) {
   const read = () => {
     const [v, f, kind, id] = location.hash.slice(1).split("/");
     return {
-      view: views.includes(v) ? v : site.start,
+      view: !g.people.length ? "Sources" : views.includes(v) ? v : site.start,
       focus: g.people.some((p) => p.id === f) ? f : g.root || "",
       history: kind && id ? [{ kind, id } as Selection] : [],
     };
   };
+  const [shelf, setShelf] = useState<Selection[]>([]);
   const [nav, update] = useState(read);
   const { history, focus, view } = nav;
   const selected = history.at(-1);
+  const index =
+    selected && view === "Sources" && history.length === 1
+      ? shelf.findIndex((r) => r.kind === selected.kind && r.id === selected.id)
+      : -1;
   const go = (v: string, f = focus, h: Selection[] = []) => {
     const last = h.at(-1);
     window.history.replaceState(
@@ -144,7 +153,15 @@ function Explorer({ data }: { data: Data }) {
   }, []);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "/" && !panel && !selected) {
+      if (
+        e.key === "/" &&
+        !panel &&
+        !selected &&
+        !(
+          e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[contenteditable]")
+        )
+      ) {
         e.preventDefault();
         open("Search");
       }
@@ -164,9 +181,10 @@ function Explorer({ data }: { data: Data }) {
       go(view, focus, [...history, { kind, id }]),
     focus,
     attached: data.attached,
+    mode,
     onFocus: (id: string) => go("Tree", id),
   };
-  if (!g.people.length)
+  if (!g.people.length && !g.media.length && !g.sources.length)
     return (
       <main className="front">
         <header>
@@ -209,7 +227,7 @@ function Explorer({ data }: { data: Data }) {
           </div>
         </div>
         <nav aria-label="View">
-          {views.map((v) => (
+          {(g.people.length ? views : ["Sources"]).map((v) => (
             <button
               key={v}
               aria-current={view === v ? "page" : undefined}
@@ -266,8 +284,10 @@ function Explorer({ data }: { data: Data }) {
           <Tree {...ctx} />
         ) : view === "Timeline" ? (
           <Timeline {...ctx} />
+        ) : view === "Sources" ? (
+          <Sources {...ctx} onRows={setShelf} />
         ) : (
-          <Suspense fallback={<p>Opening globe…</p>}>
+          <Suspense fallback={<Loading view="Globe" />}>
             <Globe {...ctx} />
           </Suspense>
         )}
@@ -292,6 +312,15 @@ function Explorer({ data }: { data: Data }) {
           <Detail
             ctx={ctx}
             selected={selected}
+            browse={
+              index >= 0 && shelf.length > 1
+                ? {
+                    index,
+                    count: shelf.length,
+                    jump: (i: number) => go(view, focus, [shelf[i]]),
+                  }
+                : undefined
+            }
             close={() => go(view)}
             back={
               history.length > 1
@@ -445,12 +474,10 @@ function Chat({
               web,
               history: web
                 ? []
-                : turns
-                    .slice(-6)
-                    .map(({ role, text }) => ({
-                      role,
-                      text: text.slice(0, 4000),
-                    })),
+                : turns.slice(-6).map(({ role, text }) => ({
+                    role,
+                    text: text.slice(0, 4000),
+                  })),
             });
             chat([
               ...turns,

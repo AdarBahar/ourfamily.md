@@ -5,6 +5,7 @@ const packages = [
   "@fontsource-variable/source-serif-4",
   "@fontsource-variable/inter",
   "lucide-react",
+  "pdfjs-dist",
   "react",
   "react-dom",
   "scheduler",
