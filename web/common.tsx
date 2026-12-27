@@ -1,3 +1,5 @@
+import { statusText } from "./event-display";
+import { ui } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, X } from "lucide-react";
 import type { Graph, Entry, Person } from "../src/graph";
@@ -8,28 +10,27 @@ export type Selection = {
 export type Pick = (kind: Selection["kind"], id: string) => void;
 export type Props = {
   g: Graph;
+  portraits: Map<string, string>;
+  sourceImages: Map<string, string>;
+  sources: Map<string, Graph["sources"][number]>;
   pick: Pick;
   fid: string;
   attached: string[];
-  mode:"serve"|"host"|"demo";
+  mode: "serve" | "host" | "demo";
   focus: string;
+  layout?: string;
   onFocus: (id: string) => void;
 };
 export const rtl = (s = "") =>
   /^[^A-Za-z\u0590-\u08ff]*[\u0590-\u08ff]/.test(s);
-import { dateYears } from "../src/dates.ts";
-export const eventYear = (e: Entry) => (e.when ? dateYears(e.when)[0] : e.year);
-export const when = (e: Entry) =>
-  e.when?.original ||
-  e.date ||
-  [e.year, e.endYear].filter((x) => x != null).join(" – ") ||
-  "Date unknown";
+export { eventYear, eventDate as when, ordered } from "./event-display";
 export function dates(p: Person) {
   return !p.born && !p.died
-    ? "Dates unknown"
-    : [p.born || "?", p.died || (p.life === "living" ? "present" : "?")].join(
-        " – ",
-      );
+    ? ui("Dates unknown")
+    : [
+        p.born || "?",
+        p.died || (p.life === "living" ? ui("present") : "?"),
+      ].join(" – ");
 }
 export function years(p: Person) {
   const short = (s?: string) => {
@@ -46,8 +47,6 @@ export function years(p: Person) {
   };
   return dates({ ...p, born: short(p.born), died: short(p.died) });
 }
-export const ordered = (a: Entry, b: Entry) =>
-  (eventYear(a) ?? 1e5) - (eventYear(b) ?? 1e5);
 export const file = (fid: string, id: string) =>
   "/api/file/" + encodeURIComponent(id);
 export const about = (e: Entry, id: string) =>
@@ -72,7 +71,7 @@ export const tentative = (r: { status?: string }) =>
   r.status === "possible" || r.status === "disputed";
 export function Brand() {
   return (
-    <a href="/" className="brand" aria-label="Homepage">
+    <a href="/" className="brand" aria-label={ui("Homepage")}>
       <img alt="" src="/swallow.svg" />
       OurFamily.md
     </a>
@@ -103,12 +102,12 @@ export function CopyText({
         }}
       >
         {copied ? <Check /> : <Copy />}
-        {copied ? "Copied" : label}
+        {ui(copied ? "Copied" : label)}
       </button>
       {manual && (
         <textarea
           name="copy"
-          aria-label="Copy text"
+          aria-label={ui("Copy text")}
           readOnly
           onFocus={(e) => e.target.select()}
           value={text}
@@ -147,12 +146,41 @@ export function Sheet({
       <div className="surface">
         <div className="sheetbar">
           <b>{title}</b>
-          <button type="button" aria-label="Close" onClick={close}>
+          <button type="button" aria-label={ui("Close")} onClick={close}>
             <X />
           </button>
         </div>
         {children}
       </div>
     </dialog>
+  );
+}
+
+export function Confidence({ status }: { status?: Entry["status"] }) {
+  return (
+    <span className="confidence" data-status={status ?? "unrated"}>
+      {statusText(status)}
+    </span>
+  );
+}
+
+export function Face({
+  portraits,
+  id,
+}: {
+  portraits: Props["portraits"];
+  id: string;
+}) {
+  const media = portraits.get(id);
+  const [failed, fail] = useState("");
+  if (!media || failed === media) return null;
+  return (
+    <img
+      className="face"
+      src={file("", media) + "?preview=1"}
+      loading="lazy"
+      alt=""
+      onError={() => fail(media)}
+    />
   );
 }

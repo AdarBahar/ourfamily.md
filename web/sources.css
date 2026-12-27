@@ -33,7 +33,7 @@
   justify-content: space-between;
 }
 .shelfTitle {
-  margin-bottom: 26px;
+  margin-bottom: 20px;
 }
 .shelfTitle h1 {
   font-size: clamp(2.65rem, 4.5vw, 4.5rem);
@@ -47,7 +47,7 @@
 }
 .layoutSwitch button {
   border-radius: 6px;
-  min-width: 39px;
+  min-width: 40px;
 }
 .layoutSwitch svg.lucide {
   width: 18px;
@@ -61,17 +61,16 @@
 .shelfBar {
   gap: 12px;
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(140px, 18%) minmax(
-      140px,
-      17%
-    ) 184px;
+  grid-template-columns:
+    minmax(240px, 1fr) minmax(140px, 18%) minmax(140px, 17%)
+    184px;
 }
 .shelfBar select,
 .catalogSearch {
-  border-radius: 9px;
+  border-radius: 6px;
   border: 1px solid #143c352e;
   background: var(--card);
-  height: 46px;
+  height: 44px;
   font-size: 0.96rem;
   margin: 0;
 }
@@ -105,11 +104,11 @@
 }
 .sortBy svg {
   position: absolute;
-  left: 13px;
+  inset-inline-start: 12px;
   pointer-events: none;
 }
 .sortBy select {
-  padding-left: 38px;
+  padding-inline-start: 38px;
 }
 .subbar {
   margin: 14px 0 24px;
@@ -137,7 +136,7 @@
 .scope button[aria-pressed="true"] {
   color: var(--ink);
   box-shadow: 0 2px var(--ink);
-  font-weight: 620;
+  font-weight: 600;
 }
 .catalogCount {
   position: absolute;
@@ -150,7 +149,7 @@
 .skeletonSources div {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 34px 24px;
+  gap: 32px 24px;
 }
 .exhibit {
   padding: 0;
@@ -159,7 +158,7 @@
   align-items: start;
   flex-direction: column;
   justify-content: start;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   overflow-wrap: anywhere;
   border-radius: 4px;
@@ -188,11 +187,6 @@
   min-height: 0;
   object-fit: contain;
   filter: drop-shadow(0 3px 3px #271c1329);
-  transition: transform 0.22s ease-out;
-}
-.exhibit:hover .mount img,
-.exhibit:focus-visible .mount img {
-  transform: scale(1.045);
 }
 .exhibit:hover strong {
   text-decoration: underline;
@@ -210,7 +204,7 @@
 }
 .exhibitInfo {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   width: 100%;
 }
 .exhibitInfo strong,
@@ -221,7 +215,7 @@
   overflow: hidden;
 }
 .exhibitInfo strong {
-  font: 520 clamp(1.19rem, 1.6vw, 1.51rem)/1.18 var(--serif);
+  font: 500 clamp(1.19rem, 1.6vw, 1.51rem)/1.18 var(--serif);
   letter-spacing: -0.025em;
 }
 .exhibitInfo strong:dir(rtl) {
@@ -324,7 +318,7 @@
   height: 100dvh;
 }
 .loadHead {
-  height: 82px;
+  height: 80px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -342,49 +336,6 @@
   display: block;
   background: color-mix(in srgb, var(--ink) 10%, var(--paper));
   border-radius: 7px;
-  animation: breathe 1.45s ease-in-out infinite alternate;
-}
-@keyframes breathe {
-  from {
-    opacity: 0.52;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.skeletonTree,
-.skeletonGlobe {
-  height: 90%;
-  display: grid;
-  place-content: center;
-  gap: 60px;
-}
-.skeletonGlobe i {
-  width: min(70vw, 68vh);
-  aspect-ratio: 1;
-  border-radius: 50%;
-}
-.skeletonTree div {
-  display: flex;
-  justify-content: center;
-  gap: 3vw;
-}
-.skeletonTree i {
-  width: clamp(72px, 18vw, 210px);
-  aspect-ratio: 2;
-}
-.skeletonSources > i,
-.skeletonTimeline > i {
-  height: 52px;
-  width: 200px;
-  margin-bottom: 36px;
-}
-.skeletonSources div i {
-  aspect-ratio: 1.14;
-}
-.skeletonTimeline div i {
-  height: 102px;
-  margin-bottom: 22px;
 }
 @media (max-width: 1160px) {
   .exhibits.grid,
@@ -448,7 +399,7 @@
     grid-column: 1/-1;
   }
   .sortBy select {
-    padding-left: 36px;
+    padding-inline-start: 36px;
   }
   .subbar {
     margin: 5px 0 16px;
@@ -467,7 +418,7 @@
     font-size: 0.76rem;
   }
   .exhibits.grid {
-    gap: 23px 13px;
+    gap: 24px 12px;
   }
   .exhibit {
     gap: 10px;
@@ -499,7 +450,7 @@
     height: 22px;
   }
   .loadHead {
-    height: 66px;
+    height: 64px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -524,21 +475,288 @@
   min-width: 60px;
   text-align: center;
 }
-@media (min-width: 365px) and (max-width: 740px) {
+.filterToggle {
+  display: none;
+}
+.catalogCount.activeCount {
+  position: static;
+  clip-path: none;
+  width: auto;
+  height: auto;
+  font-size: 14px;
+  color: var(--faded);
+  margin: 0 0 16px;
+}
+[dir="rtl"] .shelfBar select {
+  background-position: left 10px center;
+  padding-inline: 12px 28px;
+}
+[dir="rtl"] .sortBy select {
+  padding-inline-start: 40px;
+}
+[dir="rtl"] .exhibitInfo strong {
+  letter-spacing: 0;
+}
+.exhibitInfo strong {
+  font-size: 1.4rem;
+}
+.collection,
+.skeletonSources {
+  padding-block-start: 40px;
+}
+.shelfTitle h1 {
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+}
+.subbar {
+  margin: 8px 0 24px;
+}
+.catalogLine {
+  font-size: 13px;
+}
+.shelfBar select,
+.catalogSearch,
+.layoutSwitch {
+  border-radius: 6px;
+}
+.shelfBar select {
+  font-size: 14px;
+}
+.layoutSwitch button {
+  border-radius: 4px;
+}
+.shelfBar .catalogSearch input {
+  font-size: 16px;
+}
+.exhibits.grid .mount {
+  padding: 5%;
+  border-radius: 3px;
+}
+.exhibitInfo small {
+  font-size: 14px;
+}
+.skeletonSources > i {
+  margin-bottom: 24px;
+}
+.skeletonSources aside i {
+  height: 44px;
+}
+.skeletonSources div i {
+  aspect-ratio: 1.4;
+}
+.skeletonSources div b {
+  height: 14px;
+  width: 60%;
+  margin-top: 12px;
+}
+.skeletonSources div b:last-child {
+  height: 22px;
+  width: 80%;
+  margin-top: 8px;
+}
+.loadingPage {
+  display: flex;
+  flex-direction: column;
+}
+.loadHead {
+  flex: none;
+}
+.skeleton {
+  flex: 1;
+  min-height: 0;
+}
+.skeletonSources,
+.skeletonTimeline {
+  width: 100%;
+}
+.skeletonTree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 32px 0 64px;
+  gap: 0;
+}
+.skeletonTree div {
+  width: 100%;
+  gap: 4%;
+}
+.skeletonTree i {
+  aspect-ratio: 3.25;
+  width: min(20%, 168px);
+}
+.skeletonGlobe {
+  display: grid;
+  place-content: stretch;
+  gap: 0;
+  grid-template-columns: 1fr clamp(280px, 25vw, 420px);
+}
+.loadSphere {
+  display: grid;
+  place-items: center;
+}
+.skeletonGlobe .loadSphere i {
+  width: min(88%, 74vh);
+}
+.skeletonGlobe aside {
+  padding: 32px 24px;
+  border-inline-start: 1px solid var(--thin);
+}
+.skeletonGlobe aside i {
+  height: 44px;
+  margin-bottom: 28px;
+}
+.skeletonTimeline {
+  max-width: 1008px;
+  padding: 48px 24px;
+}
+.skeletonTimeline section {
+  display: flex;
+  gap: 48px;
+  padding: 32px 0;
+  border-bottom: 1px solid var(--thin);
+}
+.skeletonTimeline section i {
+  height: 24px;
+  width: 116px;
+  margin: 0;
+}
+.skeletonTimeline aside {
+  flex: 1;
+}
+.skeletonTimeline b {
+  width: 35%;
+  height: 16px;
+}
+.skeletonTimeline b + b {
+  height: 28px;
+  margin: 12px 0;
+  width: 48%;
+}
+.skeletonTimeline b:last-child {
+  height: 16px;
+  width: 82%;
+}
+.skeleton .loadTabs {
+  width: min(296px, 80%);
+  height: 24px;
+  margin: 20px 0 36px;
+}
+@media (max-width: 840px) {
+  .skeletonSources aside i:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 740px) {
+  .collection,
+  .skeletonSources,
+  .skeletonTimeline {
+    padding: 20px 16px 48px;
+  }
+  .shelfTitle {
+    margin-bottom: 16px;
+  }
+  .shelfTitle h1 {
+    font-size: 2.35rem;
+  }
   .shelfBar {
-    grid-template-columns: 1fr 1fr 1.28fr;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
   }
-  .shelfBar select {
-    padding-left: 9px;
-    font-size: 0.845rem;
-    background-position: right 6px center;
-    padding-right: 21px;
+  .shelfBar[data-open="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
-  .sortBy {
+  .shelfBar .catalogSearch {
+    grid-column: auto;
+    padding-inline: 12px;
+  }
+  .shelfBar[data-open="true"] .catalogSearch {
+    grid-column: 1/3;
+  }
+  .shelfBar[data-open="true"] .sortBy {
+    grid-column: 1/-1;
+  }
+  .shelfBar[data-open="true"] select:nth-child(4) {
+    grid-column: 2/-1;
+  }
+  .shelfBar[data-open="false"] > :is(select, .sortBy) {
+    display: none;
+  }
+  .filterToggle {
+    display: flex;
+    border: 1px solid var(--thin);
+    border-radius: 6px;
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+  .filterToggle[aria-expanded="true"] {
+    background: var(--muted);
+  }
+  .subbar {
+    margin: 4px 0 16px;
+  }
+  .scope {
+    width: auto;
+    gap: 20px;
+  }
+  .scope button {
+    font-size: 15px;
+  }
+  .scope span {
+    font-size: 13px;
+  }
+  .subbar > button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 0;
+  }
+  .exhibitInfo strong {
+    font-size: 1.16rem;
+  }
+  .skeletonSources > i {
+    height: 40px;
+    margin-bottom: 16px;
+  }
+  .skeletonSources div i {
+    aspect-ratio: 1.26;
+  }
+  .skeletonSources aside.shelfBar {
+    grid-template-columns: 1fr 88px;
+  }
+  .skeletonSources aside i:first-child {
     grid-column: auto;
   }
-  .sortBy svg {
+  .skeletonSources aside i:nth-child(n + 3) {
     display: none;
+  }
+  .skeleton .loadTabs {
+    margin: 16px 0 24px;
+    height: 20px;
+    width: 45%;
+  }
+  .skeletonGlobe {
+    grid-template-columns: 100%;
+    grid-template-rows: 54% 46%;
+  }
+  .skeletonGlobe .loadSphere i {
+    width: min(90vw, 40svh);
+  }
+  .skeletonGlobe aside {
+    border: 0;
+    border-top: 1px solid var(--thin);
+    padding: 16px;
+  }
+  .skeletonTree div:not(:first-child) i {
+    width: 34%;
+  }
+  .skeletonTree i {
+    aspect-ratio: 1.6;
+  }
+  .skeletonTimeline section {
+    flex-direction: column;
+    gap: 16px;
+    padding-block: 24px;
+  }
+  .loadingPage:has(.loadHead) {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
   }
 }

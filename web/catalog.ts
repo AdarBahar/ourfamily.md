@@ -92,6 +92,7 @@ export function catalog(g: Graph, attached: string[]) {
         id,
         title,
         m?.filename,
+        m?.transcription,
         m?.translation,
         type,
         ...names.flatMap((p) => [
@@ -136,9 +137,9 @@ export function catalog(g: Graph, attached: string[]) {
   };
 }
 export type CatalogRow = ReturnType<typeof catalog>["files"][number];
-export function sortedRows(rows: CatalogRow[], sort: string) {
+export function sortedRows(rows: CatalogRow[], sort: string, locale?: string) {
   const name = (a: CatalogRow, b: CatalogRow) =>
-    a.title.localeCompare(b.title, undefined, {
+    a.title.localeCompare(b.title, locale, {
       numeric: true,
       sensitivity: "base",
     });
@@ -152,4 +153,23 @@ export function sortedRows(rows: CatalogRow[], sort: string) {
       );
     return (a.year - b.year) * (sort === "old" ? 1 : -1) || name(a, b);
   });
+}
+
+// An untagged person can appear in a group photo. Only an attached
+// portrait explicitly attributed to one person is safe to use as a face.
+export function portraitIndex(g: Graph, attached: string[]) {
+  const available = new Set(attached),
+    images = new Map<string, string>();
+  for (const m of g.media) {
+    const id = m.people[0];
+    if (
+      m.kind === "portrait" &&
+      m.people.length === 1 &&
+      available.has(m.id) &&
+      isImage(m) &&
+      !images.has(id)
+    )
+      images.set(id, m.id);
+  }
+  return images;
 }

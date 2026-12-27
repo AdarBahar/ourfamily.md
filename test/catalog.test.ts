@@ -57,7 +57,7 @@ test("hosted thumbnails require a login and approved files, preview does not dis
     join(root, "family.json"),
     JSON.stringify({
       ...a.config,
-      site: { start: "Sources" },
+      site: { start: "Sources", language: "he" },
       shareMedia: ["letter"],
     }),
   );
@@ -76,6 +76,9 @@ test("hosted thumbnails require a login and approved files, preview does not dis
   };
   const preview = (id: string) =>
     app.request("/api/file/" + id + "?preview=1", { headers });
+  const locked = await app.request("/api/tree", { headers });
+  assert.equal(locked.status, 401);
+  assert.equal(locked.headers.get("X-Family-Language"), "he");
   assert.equal((await preview("letter")).status, 401);
   const login = await app.request("/api/login", {
     headers,
@@ -90,6 +93,24 @@ test("hosted thumbnails require a login and approved files, preview does not dis
   assert.match(res.headers.get("Cache-Control")!, /no-store/);
   const data = await (await app.request("/api/tree", { headers })).json();
   assert.equal(data.site.start, "Sources");
+  assert.equal(data.site.language, "he");
   assert.deepEqual(data.attached, ["letter"]);
   assert.equal(data.graph.media[0].filename, "original.jpg");
+});
+
+test("reader-facing transcriptions are searchable independently of translations", () => {
+  const copy = merge(empty("test"), {
+    media: [
+      {
+        id: "page",
+        caption: "Original",
+        people: [],
+        transcription: "Manuscript",
+        translation: "English text",
+      },
+    ],
+  });
+  const [page] = catalog(copy, []).files;
+  assert(page.search.includes("manuscript"));
+  assert(page.search.includes("english text"));
 });

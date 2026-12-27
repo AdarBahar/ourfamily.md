@@ -135,6 +135,7 @@ test("password gate, host and origin checks, privacy, reviewed contributions and
   const note = load(root).graph.notes.find((n) => n.text === "memory")!;
   assert.equal(note.private, true);
   assert.equal(note.status, "reported");
+  assert.equal(note.kind, "memory");
   assert.equal(filtered(load(root)).notes.length, 0);
   assert.equal((await post("logout")).status, 200);
   assert.equal((await get("/api/tree")).status, 401);

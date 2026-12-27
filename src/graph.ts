@@ -124,6 +124,7 @@ export const schemas = {
       .regex(/^[^/\\\x00]+$/)
       .optional(),
     caption: text,
+    transcription: text.optional(),
     translation: text.optional(),
     people: ids,
     events: ids.optional(),
@@ -131,6 +132,7 @@ export const schemas = {
   }),
   notes: z.strictObject({
     ...cited,
+    kind: z.enum(["research", "memory", "anecdote"]).optional(),
     people: ids,
     text,
     by: line.optional(),

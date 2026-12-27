@@ -1,8 +1,7 @@
 import fs from "node:fs";
 const packages = [
-  "@fontsource-variable/assistant",
-  "@fontsource-variable/frank-ruhl-libre",
-  "@fontsource-variable/source-serif-4",
+  "@fontsource-variable/noto-sans-hebrew",
+  "@fontsource-variable/newsreader",
   "@fontsource-variable/inter",
   "lucide-react",
   "pdfjs-dist",

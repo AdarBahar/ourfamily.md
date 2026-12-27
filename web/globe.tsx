@@ -1,3 +1,6 @@
+import { globeRadius, rotateGlobe, zoomGlobe, wheelAction } from "./navigation";
+import { participantLabels } from "./event-display";
+import { ui, isHebrew } from "./language";
 import { useEffect, useRef, useState } from "react";
 import {
   geoDistance,
@@ -9,7 +12,7 @@ import {
 import { feature, mesh } from "topojson-client";
 import earth from "world-atlas/countries-110m.json";
 import { Plus, Minus, Scan, Search, ArrowUpRight } from "lucide-react";
-import { Props, ordered, when } from "./common";
+import { Confidence, Props, ordered, when, tentative } from "./common";
 const land = feature(earth as any, earth.objects.land as any),
   borders = mesh(
     earth as any,
@@ -20,10 +23,12 @@ const land = feature(earth as any, earth.objects.land as any),
 type Pt = [number, number];
 type Dot = { id: string; point: Pt; name: string; count: number };
 export function Globe({ g, pick }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null),
+  const surface = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
     pins = useRef<HTMLDivElement>(null);
   const [query, setQ] = useState(""),
     [view, setView] = useState<"places" | "journeys">("places");
+  const people = new Map(g.people.map((p) => [p.id, p]));
   const places = g.places
     .map((p) => ({
       ...p,
@@ -53,7 +58,8 @@ export function Globe({ g, pick }: Props) {
     .sort((a, b) => ordered(a.e, b.e));
   const position = useRef({ lng: 0, lat: 0, k: 1 }),
     active = useRef(""),
-    frame = useRef(0);
+    frame = useRef(0),
+    pending = useRef(0);
   const draw = () => {
     const c = canvas.current!,
       ctx = c.getContext("2d")!,
@@ -68,7 +74,7 @@ export function Globe({ g, pick }: Props) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const { lng, lat, k } = position.current,
-      r = Math.min(w, h) * 0.425 * k,
+      r = globeRadius(w, h, k),
       x = w / 2,
       y = h / 2;
     const projection = geoOrthographic()
@@ -146,7 +152,9 @@ export function Globe({ g, pick }: Props) {
       ctx.beginPath();
       path({ type: "LineString", coordinates: [from.point, to.point] });
       ctx.strokeStyle = active.current === e.id ? "#ffca67" : "#c55334";
-      ctx.setLineDash(e.status === "possible" ? [5, 6] : []);
+      ctx.setLineDash(
+        tentative(e) ? [5, 6] : e.status === "documented" ? [] : [1.5, 4],
+      );
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -189,7 +197,16 @@ export function Globe({ g, pick }: Props) {
       (pins.current!.children[i] as HTMLElement).hidden = !visible.has(d.id);
     });
   };
+  const requestDraw = () => {
+    cancelAnimationFrame(frame.current);
+    if (!pending.current)
+      pending.current = requestAnimationFrame(() => {
+        pending.current = 0;
+        if (canvas.current) draw();
+      });
+  };
   const reset = () => {
+    cancelAnimationFrame(frame.current);
     const center = dots.length
       ? geoCentroid({
           type: "MultiPoint",
@@ -200,11 +217,22 @@ export function Globe({ g, pick }: Props) {
     active.current = "";
     draw();
   };
-  const zoom = (v: number) => {
-    const state = position.current;
-    state.k = Math.min(65, Math.max(0.8, state.k * v));
-    draw();
-  };
+  function radius() {
+    const el = canvas.current!;
+    return globeRadius(el.clientWidth, el.clientHeight, position.current.k);
+  }
+  function rotate(dx: number, dy: number) {
+    position.current = rotateGlobe(position.current, radius(), dx, dy);
+    requestDraw();
+  }
+  function zoom(factor: number, clientX?: number, clientY?: number) {
+    const rect = canvas.current!.getBoundingClientRect();
+    const x = clientX == null ? 0 : clientX - rect.left - rect.width / 2;
+    const y = clientY == null ? 0 : clientY - rect.top - rect.height / 2;
+    position.current = zoomGlobe(position.current, radius(), factor, x, y);
+    requestDraw();
+  }
+  const pointers = useRef(new Map<number, Pt>());
   function go(point: Pt, id: string) {
     cancelAnimationFrame(frame.current);
     active.current = id;
@@ -227,27 +255,86 @@ export function Globe({ g, pick }: Props) {
     frame.current = requestAnimationFrame(tick);
   }
   useEffect(() => {
-    const el = canvas.current!,
+    const el = surface.current!,
       ro = new ResizeObserver(draw);
     ro.observe(el);
     reset();
+    let previousScale = 0;
     function wheel(e: WheelEvent) {
+      if (e.target instanceof Element && e.target.closest(".toolbar")) return;
       e.preventDefault();
-      zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.009 : 0.0018)));
+      if (previousScale) return;
+      const action = wheelAction(e);
+      if (action.factor !== undefined)
+        zoom(action.factor, e.clientX, e.clientY);
+      else rotate(action.dx, action.dy);
     }
+    // Safari on macOS reports native GestureEvents instead of ctrl-wheel.
+    function gesture(event: Event) {
+      const e = event as MouseEvent & { scale: number };
+      event.preventDefault();
+      if (event.type === "gestureend") {
+        previousScale = 0;
+        return;
+      }
+      if (pointers.current.size > 1) return;
+      if (event.type === "gesturestart") previousScale = 1;
+      if (e.scale > 0) {
+        zoom(e.scale / (previousScale || 1), e.clientX, e.clientY);
+        previousScale = e.scale;
+      }
+    }
+    const events = ["gesturestart", "gesturechange", "gestureend"];
+    for (const name of events)
+      el.addEventListener(name, gesture, { passive: false });
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       ro.disconnect();
       el.removeEventListener("wheel", wheel);
+      for (const name of events) el.removeEventListener(name, gesture);
       cancelAnimationFrame(frame.current);
+      cancelAnimationFrame(pending.current);
+      pending.current = 0;
     };
   }, [g]);
-  const pointers = useRef(new Map<number, Pt>());
   const end = (e: React.PointerEvent) => pointers.current.delete(e.pointerId);
   return (
     <section className="atlas">
       <div
+        ref={surface}
         className="planet"
+        tabIndex={0}
+        aria-label={ui("Family globe")}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          switch (e.key) {
+            case "ArrowLeft":
+              rotate(48, 0);
+              break;
+            case "ArrowRight":
+              rotate(-48, 0);
+              break;
+            case "ArrowUp":
+              rotate(0, 48);
+              break;
+            case "ArrowDown":
+              rotate(0, -48);
+              break;
+            case "+":
+            case "=":
+              zoom(1.3);
+              break;
+            case "-":
+              zoom(1 / 1.3);
+              break;
+            case "0":
+              reset();
+              break;
+            default:
+              return;
+          }
+          e.preventDefault();
+        }}
         onPointerDown={(e) => {
           if ((e.target as Element).closest("button")) return;
           cancelAnimationFrame(frame.current);
@@ -258,33 +345,27 @@ export function Globe({ g, pick }: Props) {
           const points = pointers.current,
             p = points.get(e.pointerId);
           if (!p) return;
-          const other = [...points].find(([i]) => i !== e.pointerId)?.[1],
-            s = position.current;
-          if (other)
+          const other = [...points].find(([i]) => i !== e.pointerId)?.[1];
+          if (other) {
+            // Keep the other finger fixed, allowing pinch and pan together.
             zoom(
               Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
                 Math.max(1, Math.hypot(p[0] - other[0], p[1] - other[1])),
+              other[0],
+              other[1],
             );
-          else {
-            const v =
-              135 /
-              Math.min(
-                e.currentTarget.clientWidth,
-                e.currentTarget.clientHeight,
-              ) /
-              s.k;
-            s.lng -= v * (e.clientX - p[0]);
-            s.lat = Math.max(-89, Math.min(89, s.lat + v * (e.clientY - p[1])));
-            draw();
-          }
+          } else rotate(e.clientX - p[0], e.clientY - p[1]);
           points.set(e.pointerId, [e.clientX, e.clientY]);
         }}
         onPointerUp={end}
         onPointerCancel={end}
+        onLostPointerCapture={end}
       >
         <canvas
           ref={canvas}
-          aria-label="Globe of family places. Select any place in the list for its history."
+          aria-label={ui(
+            "Globe of family places. Select any place in the list for its history.",
+          )}
         />
         <div ref={pins} className="pins">
           {dots.map((d) => (
@@ -305,15 +386,19 @@ export function Globe({ g, pick }: Props) {
         <div className="toolbar">
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={ui("Zoom out")}
             onClick={() => zoom(0.75)}
           >
             <Minus />
           </button>
-          <button type="button" aria-label="Zoom in" onClick={() => zoom(1.5)}>
+          <button
+            type="button"
+            aria-label={ui("Zoom in")}
+            onClick={() => zoom(1.5)}
+          >
             <Plus />
           </button>
-          <button type="button" aria-label="Reset globe" onClick={reset}>
+          <button type="button" aria-label={ui("Reset globe")} onClick={reset}>
             <Scan />
           </button>
         </div>
@@ -326,7 +411,7 @@ export function Globe({ g, pick }: Props) {
               aria-pressed={view === "places"}
               onClick={() => setView("places")}
             >
-              Places
+              {ui("Places")}
             </button>
             {journeys.length > 0 && (
               <button
@@ -334,7 +419,7 @@ export function Globe({ g, pick }: Props) {
                 aria-pressed={view === "journeys"}
                 onClick={() => setView("journeys")}
               >
-                Journeys
+                {ui("Journeys")}
               </button>
             )}
           </div>
@@ -343,10 +428,10 @@ export function Globe({ g, pick }: Props) {
               <Search />
               <input
                 name="place"
-                aria-label="Search places"
+                aria-label={ui("Search places")}
                 value={query}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Find a place"
+                placeholder={ui("Find a place")}
               />
             </label>
           )}
@@ -372,15 +457,14 @@ export function Globe({ g, pick }: Props) {
                   <div>
                     <strong dir="auto">{p.name}</strong>
                     <small>
-                      {[
-                        p.country,
-                        p.lat == null ? "Not mapped" : "",
-                        p.entries.length +
-                          " event" +
-                          (p.entries.length === 1 ? "" : "s"),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {p.country && (
+                        <>
+                          <bdi>{p.country}</bdi> ·{" "}
+                        </>
+                      )}
+                      {p.lat == null && <>{ui("Not mapped")} · </>}
+                      <bdi>{p.entries.length}</bdi>{" "}
+                      {ui(p.entries.length === 1 ? "event" : "events")}
                     </small>
                   </div>
                   <ArrowUpRight />
@@ -398,20 +482,25 @@ export function Globe({ g, pick }: Props) {
               >
                 <div>
                   <strong>
-                    <bdi>{from.name}</bdi> → <bdi>{to.name}</bdi>
+                    <bdi>{from.name}</bdi> {isHebrew() ? "←" : "→"}{" "}
+                    <bdi>{to.name}</bdi>
                   </strong>
-                  <small>{when(e)}</small>
+                  <small>
+                    {[when(e), ...participantLabels(e, people)].join(" · ")}{" "}
+                    <Confidence status={e.status} />
+                  </small>
                 </div>
                 <ArrowUpRight />
               </button>
             ))}
         {!places.length && (
-          <p>Add event locations to see where your family lived.</p>
+          <p>{ui("Add event locations to see where your family lived.")}</p>
         )}
         {view === "places" && (
           <p className="hint">
-            Pins show approximate locations. Lines connect recorded journeys.
-            Modern borders from Natural Earth.
+            {ui(
+              "Pins show approximate locations. Lines connect recorded journeys. Modern borders from Natural Earth.",
+            )}
           </p>
         )}
       </div>

@@ -869,6 +869,11 @@
             "minLength": 1,
             "maxLength": 20000
           },
+          "transcription": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
           "translation": {
             "type": "string",
             "minLength": 1,
@@ -937,6 +942,14 @@
               "reported",
               "possible",
               "disputed"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "research",
+              "memory",
+              "anecdote"
             ]
           },
           "people": {

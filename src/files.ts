@@ -34,10 +34,16 @@ export const settings = z.strictObject({
   site: z
     .strictObject({
       start: views.default("Tree"),
+      language: z.enum(["auto", "he", "en"]).default("auto"),
       accent: z.enum(["pine", "ocean", "clay"]).default("pine"),
       contributions: z.boolean().default(true),
     })
-    .default({ start: "Tree", accent: "pine", contributions: true }),
+    .default({
+      start: "Tree",
+      language: "auto",
+      accent: "pine",
+      contributions: true,
+    }),
   shareMedia: z.array(key).max(10000).default([]),
 });
 export const collections = { ...schemas, ...studySchemas };

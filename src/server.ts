@@ -136,8 +136,11 @@ export function application(
       return c.json({ error: "Open the family site first." }, 403);
     if (password && c.req.path !== "/api/login") {
       const id = getCookie(c, cookie) || "";
-      if ((sessions.get(id) || 0) <= Date.now())
+      if ((sessions.get(id) || 0) <= Date.now()) {
+        if (release && release.config.site.language !== "auto")
+          c.header("X-Family-Language", release.config.site.language);
         return c.json({ error: "Enter the family password." }, 401);
+      }
     }
     await next();
   });

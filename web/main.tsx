@@ -1,5 +1,13 @@
+import { portraitIndex, isImage } from "./catalog";
+import {
+  ui,
+  chooseLanguage,
+  initialLanguage,
+  isHebrew,
+  type LanguageSetting,
+} from "./language";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import {
   Search,
   Plus,
@@ -16,20 +24,28 @@ import { Sources } from "./sources";
 import { Loading } from "./loading";
 import "./style.css";
 import "./sources.css";
+import "./reader.css";
 const Globe = lazy(() => import("./globe").then((m) => ({ default: m.Globe })));
 const views = ["Tree", "Timeline", "Globe", "Sources"];
 type Data = {
   graph: Graph;
   attached: string[];
   mode: "serve" | "host" | "demo";
-  site: { start: string; accent: string; contributions: boolean };
+  site: {
+    language?: LanguageSetting;
+    start: string;
+    accent: string;
+    contributions: boolean;
+  };
   ai: boolean;
   web: boolean;
 };
 type Chunk = { label: string; url?: string };
 type Turn = { role: "user" | "assistant"; text: string; chunks?: Chunk[] };
-const prompt =
-  "Read AGENTS.md and schema/FORMAT.md. Organize the family materials I selected in this folder, including original files, citations, contradictions, previous searches and the next step for each open question. Preserve originals. Validate and report missing material. Keep it private.";
+const migrationPrompt = () =>
+  isHebrew()
+    ? "קראו את AGENTS.md ואת schema/FORMAT.md. ארגנו בתיקייה הזו את החומרים המשפחתיים שבחרתי, כולל הקבצים המקוריים, הפניות למקורות, סתירות, חיפושים קודמים והצעד הבא לכל שאלה פתוחה. שמרו על קובצי המקור, בדקו את תקינות הארכיון ודווחו מה חסר. שמרו על פרטיות החומרים."
+    : "Read AGENTS.md and schema/FORMAT.md. Organize the family materials I selected in this folder, including original files, citations, contradictions, previous searches and the next step for each open question. Preserve originals. Validate and report missing material. Keep it private.";
 async function request(path: string, body?: object) {
   const r = await fetch(
     "/api/" + path,
@@ -41,20 +57,48 @@ async function request(path: string, body?: object) {
         }
       : {},
   );
-  if (r.status === 401 && path !== "login") throw Error("locked");
+  if (r.status === 401 && path !== "login") {
+    const lang = r.headers.get("X-Family-Language");
+    if (lang === "he" || lang === "en") initialLanguage("", lang);
+    throw Error("locked");
+  }
   const data = await r.json();
   if (!r.ok) throw Error(data.error || "Please try again.");
   return data;
 }
+initialLanguage();
 function App() {
+  const [, refresh] = useState(0);
+  const language = (
+    <button
+      className="language"
+      lang={isHebrew() ? "en" : "he"}
+      dir={isHebrew() ? "ltr" : "rtl"}
+      title={isHebrew() ? "Switch to English" : "מעבר לעברית"}
+      onClick={() => {
+        const next = isHebrew() ? "en" : "he";
+        chooseLanguage(next);
+        try {
+          localStorage.setItem("family.language", next);
+        } catch {}
+        refresh((v) => v + 1);
+      }}
+    >
+      <span className="languageFull">{isHebrew() ? "English" : "עברית"}</span>
+      <span className="languageShort">{isHebrew() ? "EN" : "עב"}</span>
+    </button>
+  );
   const [data, set] = useState<Data>(),
     [error, err] = useState("");
   useEffect(() => {
     request("tree")
-      .then(set)
+      .then((d) => {
+        initialLanguage(d.graph.title, d.site.language);
+        set(d);
+      })
       .catch((e) => err(e.message));
   }, []);
-  if (data) return <Explorer data={data} />;
+  if (data) return <Explorer data={data} language={language} />;
   const route = location.hash.slice(1).split("/")[0];
   if (!error)
     return <Loading header view={views.includes(route) ? route : "Tree"} />;
@@ -62,12 +106,13 @@ function App() {
     <main className="front entrance">
       <header>
         <Brand />
+        {language}
       </header>
       {error !== "locked" ? (
         <div className="paper">
-          <p role="alert">{error}</p>
+          <p role="alert">{ui(error)}</p>
           <button className="solid" onClick={() => location.reload()}>
-            Try again
+            {ui("Try again")}
           </button>
         </div>
       ) : (
@@ -96,9 +141,9 @@ function Unlock() {
         }
       }}
     >
-      <h2>Our family archive</h2>
+      <h2>{ui("Our family archive")}</h2>
       <label>
-        Family password
+        {ui("Family password")}
         <input
           autoComplete="current-password"
           name="password"
@@ -107,13 +152,19 @@ function Unlock() {
         />
       </label>
       <button disabled={busy} className="solid">
-        Open archive <ArrowRight />
+        {ui("Open archive")} <ArrowRight />
       </button>
-      {error && <small role="alert">{error}</small>}
+      {error && <small role="alert">{ui(error)}</small>}
     </form>
   );
 }
-function Explorer({ data }: { data: Data }) {
+function Explorer({
+  data,
+  language,
+}: {
+  data: Data;
+  language: React.ReactNode;
+}) {
   const { graph: g, site, mode } = data;
   const [panel, open] = useState(""),
     [target, person] = useState(""),
@@ -121,8 +172,15 @@ function Explorer({ data }: { data: Data }) {
     [turns, chat] = useState<Turn[]>([]);
   const read = () => {
     const [v, f, kind, id] = location.hash.slice(1).split("/");
+    const page = views.includes(v) || v === "Fan" ? v : site.start;
+    // Tree is the section. A saved #Tree/<person> link requests the classic layout.
+    const classic = v === "Tree" && !!f;
     return {
-      view: !g.people.length ? "Sources" : views.includes(v) ? v : site.start,
+      view: !g.people.length
+        ? "Sources"
+        : page === "Tree" && !classic
+          ? "Fan"
+          : page,
       focus: g.people.some((p) => p.id === f) ? f : g.root || "",
       history: kind && id ? [{ kind, id } as Selection] : [],
     };
@@ -130,6 +188,11 @@ function Explorer({ data }: { data: Data }) {
   const [shelf, setShelf] = useState<Selection[]>([]);
   const [nav, update] = useState(read);
   const { history, focus, view } = nav;
+  const [layout, setLayout] = useState(view === "Tree" ? "Tree" : "Fan");
+  const inTree = view === "Tree" || view === "Fan";
+  useEffect(() => {
+    if (inTree) setLayout(view);
+  }, [view, inTree]);
   const selected = history.at(-1);
   const index =
     selected && view === "Sources" && history.length === 1
@@ -154,7 +217,8 @@ function Explorer({ data }: { data: Data }) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
-        e.key === "/" &&
+        (e.key === "/" ||
+          ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) &&
         !panel &&
         !selected &&
         !(
@@ -174,101 +238,128 @@ function Explorer({ data }: { data: Data }) {
     write(text);
     open("Add a memory");
   };
+  const portraits = useMemo(
+    () => portraitIndex(g, data.attached),
+    [g, data.attached],
+  );
+  const sources = useMemo(() => new Map(g.sources.map((s) => [s.id, s])), [g]);
+  const sourceImages = useMemo(() => {
+    const images = new Map<string, string>(),
+      attached = new Set(data.attached);
+    for (const m of g.media)
+      if (attached.has(m.id) && isImage(m))
+        for (const ref of m.sources || [])
+          if (!images.has(ref)) images.set(ref, m.id);
+    return images;
+  }, [g, data.attached]);
   const ctx = {
     g,
+    portraits,
+    sources,
+    sourceImages,
     fid: "",
     pick: (kind: Selection["kind"], id: string) =>
       go(view, focus, [...history, { kind, id }]),
     focus,
     attached: data.attached,
     mode,
-    onFocus: (id: string) => go("Tree", id),
+    layout: inTree ? view : undefined,
+    onFocus: (id: string) => go(inTree ? view : layout, id),
   };
   if (!g.people.length && !g.media.length && !g.sources.length)
     return (
       <main className="front">
         <header>
           <Brand />
+          {language}
         </header>
         <div className="paper begin">
-          <small>Private workspace</small>
-          <h2>Your archive is ready.</h2>
+          <small>{ui("Private workspace")}</small>
+          <h2>{ui("Your archive is ready.")}</h2>
           <p>
-            Open your family folder in Codex or Claude Code. Add your notes or a
-            few names and give your agent this prompt.
+            {ui(
+              "Open your family folder in Codex or Claude Code. Add your notes or a few names and give your agent this prompt.",
+            )}
           </p>
-          <CopyText text={prompt} label="Copy migration prompt" />
+          <CopyText text={migrationPrompt()} label="Copy migration prompt" />
           <details>
-            <summary>Read the prompt</summary>
-            <p>{prompt}</p>
+            <summary>{ui("Read the prompt")}</summary>
+            <p>{migrationPrompt()}</p>
           </details>
           <button className="solid" onClick={() => location.reload()}>
-            Load my tree <ArrowRight />
+            {ui("Load my tree")} <ArrowRight />
           </button>
         </div>
       </main>
     );
   return (
-    <main className="explorer" data-accent={site.accent}>
+    <main className="explorer" data-accent={site.accent} data-view={view}>
       <header>
         <div className="familyTitle">
-          <a href="/" aria-label="Home">
+          <a href="/" aria-label={ui("Home")}>
             <img src="/swallow.svg" alt="" />
           </a>
           <div>
             <strong dir="auto">{g.title}</strong>
             <small>
-              {mode === "demo"
-                ? "Fictional example"
-                : mode === "host"
-                  ? "Family edition"
-                  : "Private preview"}
+              {ui(
+                mode === "demo"
+                  ? "Fictional example"
+                  : mode === "host"
+                    ? "Family edition"
+                    : "Private preview",
+              )}
             </small>
           </div>
         </div>
-        <nav aria-label="View">
+        <nav aria-label={ui("View")}>
           {(g.people.length ? views : ["Sources"]).map((v) => (
             <button
               key={v}
-              aria-current={view === v ? "page" : undefined}
-              onClick={() => go(v)}
+              aria-current={
+                (view === "Fan" ? "Tree" : view) === v ? "page" : undefined
+              }
+              onClick={() => go(v === "Tree" ? layout : v)}
             >
-              {v}
+              {ui(v)}
             </button>
           ))}
         </nav>
         <div className="topActions">
+          {language}
           <button
-            aria-label="Search"
-            title="Search"
+            aria-label={ui("Search")}
+            title={ui("Search")}
             onClick={() => open("Search")}
           >
             <Search />
+            <span>{ui("Search")}</span>
+            <kbd>/</kbd>
           </button>
           {data.ai && (
             <button
               className="soft"
-              aria-label="Ask the archive"
+              aria-label={ui("Ask the archive")}
               onClick={() => open("Ask the archive")}
             >
               <MessageCircle />
-              <span>Ask</span>
+              <span>{ui("Ask")}</span>
             </button>
           )}
           {site.contributions && (
             <button
               className="soft"
-              aria-label="Add a memory"
+              aria-label={ui("Add a memory")}
               onClick={() => contribute()}
             >
               <Plus />
-              <span>Add a memory</span>
+              <span>{ui("Add a memory")}</span>
             </button>
           )}
           {mode === "host" && (
             <button
-              title="Sign out"
-              aria-label="Sign out"
+              title={ui("Sign out")}
+              aria-label={ui("Sign out")}
               onClick={async () => {
                 await request("logout");
                 location.replace("/");
@@ -280,8 +371,8 @@ function Explorer({ data }: { data: Data }) {
         </div>
       </header>
       <div className="stage" key={view}>
-        {view === "Tree" ? (
-          <Tree {...ctx} />
+        {view === "Tree" || view === "Fan" ? (
+          <Tree {...ctx} fan={view === "Fan"} switchView={go} />
         ) : view === "Timeline" ? (
           <Timeline {...ctx} />
         ) : view === "Sources" ? (
@@ -293,7 +384,7 @@ function Explorer({ data }: { data: Data }) {
         )}
       </div>
       {panel ? (
-        <Sheet title={panel} close={() => open("")}>
+        <Sheet title={ui(panel)} close={() => open("")}>
           {panel === "Search" ? (
             <Find {...ctx} />
           ) : panel === "Add a memory" ? (
@@ -345,8 +436,8 @@ function Memory({ g, id, draft }: { g: Graph; id: string; draft: string }) {
   if (done)
     return (
       <div className="content">
-        <h2>Thank you.</h2>
-        <p>Your note is in the family inbox for review.</p>
+        <h2>{ui("Thank you.")}</h2>
+        <p>{ui("Your note is in the family inbox for review.")}</p>
       </div>
     );
   return (
@@ -368,16 +459,18 @@ function Memory({ g, id, draft }: { g: Graph; id: string; draft: string }) {
       }}
     >
       <p>
-        The archive owner reviews every suggestion before it goes into the tree.
+        {ui(
+          "The archive owner reviews every suggestion before it goes into the tree.",
+        )}
       </p>
       <label>
-        Your name
-        <input name="name" maxLength={90} required />
+        {ui("Your name")}
+        <input dir="auto" name="name" maxLength={90} required />
       </label>
       <label>
-        Who is it about?
+        {ui("Who is it about?")}
         <select name="person" defaultValue={id}>
-          <option value="">The family</option>
+          <option value="">{ui("The family")}</option>
           {g.people.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -386,7 +479,7 @@ function Memory({ g, id, draft }: { g: Graph; id: string; draft: string }) {
         </select>
       </label>
       <label>
-        Memory or correction
+        {ui("Memory or correction")}
         <textarea
           dir="auto"
           name="text"
@@ -396,9 +489,9 @@ function Memory({ g, id, draft }: { g: Graph; id: string; draft: string }) {
           required
         />
       </label>
-      {error && <small role="alert">{error}</small>}
+      {error && <small role="alert">{ui(error)}</small>}
       <button className="solid" disabled={sending}>
-        Send for review <Send />
+        {ui("Send for review")} <Send />
       </button>
     </form>
   );
@@ -422,7 +515,7 @@ function Chat({
     <div className="content">
       {turns.map((t, i) => (
         <article key={i}>
-          <small>{t.role === "user" ? "You" : "Archive assistant"}</small>
+          <small>{ui(t.role === "user" ? "You" : "Archive assistant")}</small>
           <p dir="auto">
             {t.chunks
               ? t.chunks.map((c, j) =>
@@ -448,7 +541,8 @@ function Chat({
               onClick={() =>
                 propose(
                   (
-                    "AI suggestion for review\n" +
+                    ui("AI suggestion for review") +
+                    "\n" +
                     t
                       .chunks!.map((c) =>
                         c.url ? c.label + " " + c.url : c.label,
@@ -458,7 +552,7 @@ function Chat({
                 )
               }
             >
-              Review as a suggestion
+              {ui("Review as a suggestion")}
             </button>
           )}
         </article>
@@ -498,13 +592,13 @@ function Chat({
         }}
       >
         <label>
-          Your question
+          {ui("Your question")}
           <textarea
             dir="auto"
             rows={3}
             required
             maxLength={1000}
-            placeholder="What do we know about…"
+            placeholder={ui("What do we know about…")}
             value={question}
             onChange={(e) => ask(e.target.value)}
           />
@@ -516,18 +610,20 @@ function Chat({
               checked={web}
               onChange={(e) => search(e.target.checked)}
             />
-            Search the public web for this question
+            {ui("Search the public web for this question")}
           </label>
         )}
         <small>
-          {web
-            ? "This sends only the current question to OpenAI for web search. Leave out private details."
-            : "This sends your question, recent chat and excerpts from the family edition to OpenAI. Answers can be wrong."}{" "}
-          The owner pays for requests.
+          {ui(
+            web
+              ? "This sends only the current question to OpenAI for web search. Leave out private details."
+              : "This sends your question, recent chat and excerpts from the family edition to OpenAI. Answers can be wrong.",
+          )}{" "}
+          {ui("The owner pays for requests.")}
         </small>
-        {error && <small role="alert">{error}</small>}
+        {error && <small role="alert">{ui(error)}</small>}
         <button disabled={busy} className="solid">
-          {busy ? "Checking…" : web ? "Search the web" : "Ask the archive"}
+          {ui(busy ? "Checking…" : web ? "Search the web" : "Ask the archive")}
         </button>
       </form>
     </div>

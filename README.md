@@ -29,7 +29,7 @@ Open [127.0.0.1:8820](http://127.0.0.1:8820). Click Rosa to explore her life. St
 
 ## Browse the evidence
 
-Open **Sources** to browse files and citations in a grid or list. The overview shows each file once, plus citations without a linked file. Search by name, place, file name, translation or archive reference. Narrow by person, type or availability. Date order uses the earliest linked event year, with undated items last.
+Open **Sources** to browse files and citations in a grid or list. Files and Citations have separate tabs. On narrow screens, open Filters to change the sort order or narrow the results. Search by name, place, file name, translation or archive reference. Narrow by person, type or availability. Date order uses the earliest linked event year, with undated items last.
 
 Open a record to read a translation, zoom an image, page through a PDF or follow a link back to a person. Select **Citations** to see the complete bibliography. The gallery reads the indexed files in `media/` and references in `sources/`. Loose files in `documents/` stay out of the viewer. Shared editions still require explicit media approval.
 
@@ -58,7 +58,7 @@ npm start -- imported
 | File or directory | What it holds |
 | --- | --- |
 | OURFAMILY.md | A hand-written introduction and a handoff for the next researcher |
-| family.json | Title, starting person, view, color, contribution settings and media permissions |
+| family.json | Title, starting person, view, interface language, color, contribution settings and media permissions |
 | people, relationships | One JSON file per person or direct connection |
 | events, places | Shared events, conflicting dates, local names and migration routes |
 | sources, media, documents, notes | Citations, file descriptions, original bytes and family accounts |
@@ -66,6 +66,12 @@ npm start -- imported
 | AGENTS.md, CLAUDE.md, guides, schema | Agent instructions, research methods, field definitions and a fictional example |
 
 For an event with two participants, both profiles and the timeline use the same record. A place with coordinates also works on the globe. A claim can cite the exact page and crop of a document that supports or contradicts it. Review the [format](FORMAT.md), [JSON schemas](web/public/records.json) and [example research](test/study.json).
+
+### Website language
+
+Set `site.language` in the archive’s `family.json` to `"he"` for Hebrew (right to left), `"en"` for English (left to right), or `"auto"` for the default. Automatic mode follows the archive title. Before the title is available, it follows the browser language. Visitors can switch in the header, including on the password screen. Their choice takes priority and is saved in that browser for this site. Family names, accounts and documents stay in their original languages.
+
+The Tree tab opens the ancestor fan. Use its layout menu to switch to the classic tree. Links to specific classic trees still open in that layout.
 
 ### Useful commands
 

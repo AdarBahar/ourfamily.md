@@ -228,6 +228,7 @@ export async function run(args: string[]) {
   const archive = target ? load(dest).graph : g;
   const changes = {
     id: "memory-" + w,
+    kind: "memory",
     people: note.person ? [note.person] : [],
     private: true,
     status: "reported",

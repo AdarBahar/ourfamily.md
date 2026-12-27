@@ -11,10 +11,12 @@ Start with family.json. Only version and title are required. The optional root i
   "version": 2,
   "title": "The Marin family",
   "root": "rosa",
-  "site": { "start": "Tree", "accent": "pine", "contributions": true },
+  "site": { "start": "Tree", "language": "auto", "accent": "pine", "contributions": true },
   "shareMedia": []
 }
 ```
+
+Use `site.language` to set the initial interface language. Choose `he` for Hebrew, `en` for English or `auto` to follow the title and fall back to the browser. Visitors can override the setting. Mark an individual portrait with `kind: "portrait"` and exactly one person ID in `people`. Group photographs use `kind: "photo"`.
 
 Choose Tree, Timeline, Globe or Sources. Choose pine, clay or ocean. Set contributions to false for read-only access. Credentials belong in the server environment.
 
@@ -44,8 +46,8 @@ Generated folders include schema/records.json with one JSON Schema per collectio
 | events | One event with participants, their roles, sources, per-person accounts, original date and place roles. A witness is distinct from a spouse. Multiple accounts can disagree. |
 | places | One location with historical names, coordinates and precision. Only pair origin and destination on the same event. An archive's location says nothing about a person's residence. |
 | sources | The bibliographic item or testimony. Distinguish repository, collection, reference, URL and access date. |
-| media | Original or derived file associated with people, events and sources. The same image can be read multiple ways. Preserve original bytes separately. |
-| notes | Authored contextual or personal accounts. Review any free text for personal details. |
+| media | Original or derived file associated with people, events and sources. The same image can be read multiple ways. Preserve original bytes separately. Optional `transcription` and `translation` are reader-facing text and follow the file’s visibility. Keep private working transcripts in readings. |
+| notes | Authored contextual or personal accounts. Optional `kind` is `research`, `memory` or `anecdote`. Leave it out when unknown. Link one note to all relevant people and cite its own sources. Review any free text for personal details. |
 
 Use documented, reported, possible or disputed to distinguish the standing of a family record. These are authored assessments. A valid record can still describe the wrong family. Keep unreviewed identities in claims and never auto-promote matching names.
 

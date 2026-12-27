@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { useEffect, useRef, useState } from "react";
 import type {
   PDFDocumentProxy,
@@ -76,39 +77,46 @@ export function PdfReader({ src }: { src: string }) {
   if (failed)
     return (
       <p role="status">
-        This PDF couldn’t be displayed. Download the original to open it in a
-        PDF reader.
+        {ui(
+          "This PDF couldn’t be displayed. Download the original to open it in a PDF reader.",
+        )}
       </p>
     );
   return (
     <>
       <div className="actions pdfTools">
         <button
-          aria-label="Previous page"
+          aria-label={ui("Previous page")}
           disabled={page === 1}
           onClick={() => go(page - 1)}
         >
           <ChevronLeft />
         </button>
         <span aria-live="polite">
-          {doc ? page + " / " + doc.numPages : "Opening PDF…"}
+          {doc ? (
+            <bdi dir="ltr">
+              {page} / {doc.numPages}
+            </bdi>
+          ) : (
+            ui("Opening PDF…")
+          )}
         </span>
         <button
-          aria-label="Next page"
+          aria-label={ui("Next page")}
           disabled={!doc || page === doc.numPages}
           onClick={() => go(page + 1)}
         >
           <ChevronRight />
         </button>
         <button
-          aria-label="Zoom out"
+          aria-label={ui("Zoom out")}
           disabled={zoom === 1}
           onClick={() => setZoom(zoom - 0.5)}
         >
           <Minus />
         </button>
         <button
-          aria-label="Zoom in"
+          aria-label={ui("Zoom in")}
           disabled={zoom === 4}
           onClick={() => setZoom(zoom + 0.5)}
         >
@@ -119,7 +127,7 @@ export function PdfReader({ src }: { src: string }) {
         {!ready && <div className="pulse pdfPlaceholder" />}
         <canvas
           ref={canvas}
-          aria-label={"PDF page " + page}
+          aria-label={ui("PDF page") + " " + page}
           style={{ display: ready ? "block" : "none", width: zoom * 100 + "%" }}
         />
       </div>

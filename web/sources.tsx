@@ -1,3 +1,4 @@
+import { ui, sourceType, isHebrew } from "./language";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
   Search,
@@ -10,6 +11,7 @@ import {
   Files,
   ImageOff,
   ArrowUpDown,
+  SlidersHorizontal,
   ChevronRight,
   X,
 } from "lucide-react";
@@ -48,18 +50,23 @@ function Exhibit({ row, ctx }: { row: CatalogRow; ctx: Props }) {
           <>
             <Icon />
             <span dir="auto">
-              {s?.kind || (!available && m ? "No preview" : type)}
+              {s?.kind
+                ? sourceType(s.kind)
+                : ui(!available && m ? "No preview" : type)}
             </span>
           </>
         )}
       </span>
       <span className="exhibitInfo">
         <span className="catalogLine">
-          {type}
-          {m && !available ? " · Unavailable" : ""}
-          {m && tentative(m) ? " · " + m.status : ""}
+          {ui(type)}
+          {m && !available ? " · " + ui("Unavailable") : ""}
+          {m && tentative(m) ? " · " + ui(m.status || "") : ""}
           {year !== undefined && (
-            <span title="Earliest linked event year"> · {year}</span>
+            <span title={ui("Earliest linked event year")}>
+              {" "}
+              · <bdi>{year}</bdi>
+            </span>
           )}
         </span>
         <strong dir="auto">{title}</strong>
@@ -73,7 +80,10 @@ const batch = 36;
 export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
   const { g, attached } = ctx;
   const data = useMemo(() => catalog(g, attached), [g, attached]);
-  const [section, sectionSet] = useState<"all" | "files" | "citations">("all"),
+  const [section, sectionSet] = useState<"files" | "citations">(
+      data.files.length ? "files" : "citations",
+    ),
+    [expanded, expand] = useState(false),
     [query, setQuery] = useState(""),
     [person, setPerson] = useState(""),
     [category, setCategory] = useState(""),
@@ -89,16 +99,17 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
     () => [...data.files, ...data.citations.filter((s) => !s.linked)],
     [data],
   );
+  const locale = isHebrew() ? "he" : "en";
   const persons = useMemo(() => {
     const ids = new Set([...all, ...data.citations].flatMap((r) => r.ids));
     return g.people
       .filter((p) => ids.has(p.id))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [data, all, g]);
+      .sort((a, b) => a.name.localeCompare(b.name, locale));
+  }, [data, all, g, locale]);
   const rows = useMemo(() => {
     const terms = normalize(query.trim()).split(/\s+/);
     return sortedRows(
-      (section === "all" ? all : data[section]).filter(
+      data[section].filter(
         (r) =>
           (!person || r.ids.includes(person)) &&
           (!category ||
@@ -112,8 +123,9 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
           terms.every((t) => r.search.includes(t)),
       ),
       sort,
+      locale,
     );
-  }, [section, category, query, person, sort, data, all]);
+  }, [section, category, query, person, sort, data, all, locale]);
   useEffect(() => {
     ctx.onRows(
       rows.map((r) => ({ kind: r.media ? "media" : "source", id: r.id })),
@@ -125,22 +137,24 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
   };
   const clear = () => {
     setQuery("");
+    setSort("new");
     setCategory("");
     setPerson("");
-    sectionSet("all");
+    if (!data[section].length)
+      sectionSet(data.files.length ? "files" : "citations");
     reset();
   };
-  const filters = query || category || person;
+  const filters = query || category || person || sort !== "new";
   return (
     <div className="sourcesPage" ref={top}>
       <section className="collection">
         <div className="shelfTitle">
-          <h1>Sources</h1>
+          <h1>{ui("Sources")}</h1>
           <div className="layoutSwitch">
             {[LayoutGrid, List].map((Icon, i) => (
               <button
                 key={i}
-                aria-label={i ? "List view" : "Grid view"}
+                aria-label={ui(i ? "List view" : "Grid view")}
                 aria-pressed={view === (i ? "list" : "grid")}
                 onClick={() => switchView(i ? "list" : "grid")}
               >
@@ -149,14 +163,14 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
             ))}
           </div>
         </div>
-        <div className="shelfBar">
+        <div className="shelfBar" data-open={expanded}>
           <label className="catalogSearch">
             <Search />
             <input
               type="search"
-              aria-label="Search sources"
+              aria-label={ui("Search sources")}
               dir="auto"
-              placeholder="Search names, places, files…"
+              placeholder={ui("Search sources")}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -164,15 +178,29 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
               }}
             />
           </label>
+          <button
+            className="filterToggle"
+            aria-expanded={expanded}
+            onClick={() => expand((v) => !v)}
+          >
+            <SlidersHorizontal />
+            {ui("Filters")}
+            {(category || person || sort !== "new") && (
+              <span>
+                {" "}
+                · {[category, person, sort !== "new"].filter(Boolean).length}
+              </span>
+            )}
+          </button>
           <select
-            aria-label="Filter by person"
+            aria-label={ui("Filter by person")}
             value={person}
             onChange={(e) => {
               setPerson(e.target.value);
               reset();
             }}
           >
-            <option value="">All people</option>
+            <option value="">{ui("All people")}</option>
             {persons.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -180,48 +208,50 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
             ))}
           </select>
           <select
-            aria-label="Filter by type or availability"
+            aria-label={ui("Filter by type or availability")}
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
               reset();
             }}
           >
-            <option value="">All types</option>
+            <option value="">{ui("All types")}</option>
             {section !== "citations" && (
               <>
                 {options.map((t) => (
-                  <option key={t}>{t}</option>
+                  <option key={t} value={t}>
+                    {ui(t)}
+                  </option>
                 ))}
-                <option value="available">Files on hand</option>
-                <option value="missing">Unavailable files</option>
+                <option value="available">{ui("Files on hand")}</option>
+                <option value="missing">{ui("Unavailable files")}</option>
               </>
             )}
             {section !== "files" && (
-              <option value="unlinked">Citations without files</option>
+              <option value="unlinked">{ui("Citations without files")}</option>
             )}
           </select>
           <label className="sortBy">
             <ArrowUpDown />
             <select
-              title="Sort by the earliest linked event, title or type"
-              aria-label="Sort sources"
+              title={ui("Sort by the earliest linked event, title or type")}
+              aria-label={ui("Sort sources")}
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
                 reset();
               }}
             >
-              <option value="new">Newest event</option>
-              <option value="old">Oldest event</option>
-              <option value="title">Title A–Z</option>
-              <option value="type">Type</option>
+              <option value="new">{ui("Newest event")}</option>
+              <option value="old">{ui("Oldest event")}</option>
+              <option value="title">{ui("Title A–Z")}</option>
+              <option value="type">{ui("Type")}</option>
             </select>
           </label>
         </div>
         <div className="subbar">
           <div className="scope">
-            {(["all", "files", "citations"] as const).map((k) => (
+            {(["files", "citations"] as const).map((k) => (
               <button
                 key={k}
                 aria-pressed={section === k}
@@ -231,24 +261,23 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
                   reset();
                 }}
               >
-                {k === "all"
-                  ? "Overview"
-                  : k === "files"
-                    ? "Files"
-                    : "Citations"}
-                <span>{k === "all" ? all.length : data[k].length}</span>
+                {k === "files" ? ui("Files") : ui("Citations")}
+                <span>{data[k].length}</span>
               </button>
             ))}
           </div>
           {filters && (
             <button onClick={clear}>
               <X />
-              Clear filters
+              {ui("Clear filters")}
             </button>
           )}
         </div>
-        <div className="catalogCount" role="status">
-          {rows.length} {rows.length === 1 ? "result" : "results"}
+        <div
+          className={"catalogCount" + (filters ? " activeCount" : "")}
+          role="status"
+        >
+          {rows.length} {ui(rows.length === 1 ? "result" : "results")}
         </div>
         {rows.length ? (
           <div className={"exhibits " + view}>
@@ -259,16 +288,34 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
         ) : (
           <div className="emptyShelf">
             <Files />
-            <h2>{all.length ? "No matching sources" : "No sources yet"}</h2>
+            <h2>
+              {ui(
+                all.length
+                  ? data[section].length
+                    ? "No matching sources"
+                    : section === "files"
+                      ? "No files yet"
+                      : "No citations yet"
+                  : "No sources yet",
+              )}
+            </h2>
             {all.length ? (
               <button className="soft" onClick={clear}>
-                Show everything
+                {ui(
+                  data[section].length
+                    ? "Clear filters"
+                    : section === "files"
+                      ? "Citations"
+                      : "Files",
+                )}
               </button>
             ) : (
               <p>
                 {ctx.mode === "host"
-                  ? "This edition has no shared sources."
-                  : "Add a citation in sources/ or a file record in media/ with its original in documents/."}
+                  ? ui("This edition has no shared sources.")
+                  : ui(
+                      "Add a citation in sources/ or a file record in media/ with its original in documents/.",
+                    )}
               </p>
             )}
           </div>
@@ -278,7 +325,7 @@ export function Sources(ctx: Props & { onRows: (rows: Selection[]) => void }) {
             className="moreRecords soft"
             onClick={() => setLimit(limit + batch)}
           >
-            Show more · {rows.length - limit} remaining
+            {ui("Show more")} · {rows.length - limit} {ui("remaining")}
           </button>
         )}
       </section>

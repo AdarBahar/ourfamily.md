@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { useState, type CSSProperties } from "react";
 import { ImageOff } from "lucide-react";
 export function Scan({
@@ -16,7 +17,7 @@ export function Scan({
   if (failed === src)
     return (
       <span className="failedScan">
-        <ImageOff /> Preview unavailable
+        <ImageOff /> {ui("Preview unavailable")}
       </span>
     );
   return (
@@ -43,7 +44,7 @@ export function Loading({
     <div
       className="loadingPage"
       role="status"
-      aria-label="Loading archive"
+      aria-label={ui("Loading archive")}
       aria-busy="true"
     >
       {header && (
@@ -55,21 +56,58 @@ export function Loading({
       )}
       <div className={"skeleton skeleton" + view} aria-hidden="true">
         {view === "Globe" ? (
-          <i className="pulse" />
+          <>
+            <div className="loadSphere">
+              <i className="pulse" />
+            </div>
+            <aside>
+              {[1, 2, 3, 4, 5].map((i) => (
+                <i key={i} className="pulse" />
+              ))}
+            </aside>
+          </>
         ) : view === "Tree" ? (
-          [4, 2, 1].map((n) => (
-            <div key={n}>
+          [4, 2, 2, 2].map((n, j) => (
+            <div key={j}>
               {Array.from({ length: n }, (_, i) => (
                 <i key={i} className="pulse" />
               ))}
             </div>
           ))
+        ) : view === "Sources" ? (
+          <>
+            <i className="pulse" />
+            <aside className="shelfBar">
+              <i className="pulse" />
+              <i className="pulse" />
+              <i className="pulse" />
+              <i className="pulse" />
+            </aside>
+            <i className="pulse loadTabs" />
+            <div>
+              {Array.from({ length: 8 }, (_, i) => (
+                <span key={i}>
+                  <i className="pulse" />
+                  <b className="pulse" />
+                  <b className="pulse" />
+                </span>
+              ))}
+            </div>
+          </>
         ) : (
           <>
             <i className="pulse" />
+            <i className="pulse loadTabs" />
             <div>
-              {Array.from({ length: 8 }, (_, i) => (
-                <i key={i} className="pulse" />
+              {[1, 2, 3, 4].map((i) => (
+                <section key={i}>
+                  <i className="pulse" />
+                  <aside>
+                    <b className="pulse" />
+                    <b className="pulse" />
+                    <b className="pulse" />
+                  </aside>
+                </section>
               ))}
             </div>
           </>

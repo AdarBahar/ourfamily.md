@@ -19,6 +19,7 @@
       "site": {
         "default": {
           "start": "Tree",
+          "language": "auto",
           "accent": "pine",
           "contributions": true
         },
@@ -32,6 +33,15 @@
               "Timeline",
               "Globe",
               "Sources"
+            ]
+          },
+          "language": {
+            "default": "auto",
+            "type": "string",
+            "enum": [
+              "auto",
+              "he",
+              "en"
             ]
           },
           "accent": {
@@ -50,6 +60,7 @@
         },
         "required": [
           "start",
+          "language",
           "accent",
           "contributions"
         ],
@@ -910,6 +921,11 @@
         "minLength": 1,
         "maxLength": 20000
       },
+      "transcription": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20000
+      },
       "translation": {
         "type": "string",
         "minLength": 1,
@@ -975,6 +991,14 @@
           "reported",
           "possible",
           "disputed"
+        ]
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "research",
+          "memory",
+          "anecdote"
         ]
       },
       "people": {
