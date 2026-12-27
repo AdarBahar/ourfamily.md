@@ -1,0 +1,31 @@
+import fs from "node:fs";
+const packages = [
+  "@fontsource-variable/assistant",
+  "@fontsource-variable/frank-ruhl-libre",
+  "@fontsource-variable/source-serif-4",
+  "@fontsource-variable/inter",
+  "lucide-react",
+  "react",
+  "react-dom",
+  "scheduler",
+  "world-atlas",
+  "d3-geo",
+  "d3-array",
+  "topojson-client",
+  "internmap",
+];
+const text = packages.map((pkg) => {
+  const path = "node_modules/" + pkg + "/";
+  return (
+    pkg +
+    "\n" +
+    fs.readFileSync(
+      path + fs.readdirSync(path).find((n) => n.startsWith("LICENSE")),
+      "utf8",
+    )
+  );
+});
+fs.writeFileSync(
+  "web/public/notices.txt",
+  text.join("\n\n").replace(/[ \t]+$/gm, ""),
+);

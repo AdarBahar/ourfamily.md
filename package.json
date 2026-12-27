@@ -1,0 +1,61 @@
+{
+  "name": "ourfamily",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A family archive you own, built from plain files.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "ourfamily": "bin.mjs"
+  },
+  "scripts": {
+    "build": "node --import tsx scripts/schema.ts && node scripts/licenses.mjs && vite build web --outDir ../dist --emptyOutDir",
+    "check": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "init": "node bin.mjs init",
+    "demo": "node bin.mjs demo",
+    "validate": "node bin.mjs validate",
+    "start": "node bin.mjs serve",
+    "serve": "node bin.mjs serve",
+    "find": "node bin.mjs find",
+    "resume": "node bin.mjs resume",
+    "edition": "node bin.mjs edition",
+    "import": "node bin.mjs import",
+    "inbox": "node bin.mjs inbox",
+    "accept": "node bin.mjs accept",
+    "host": "node bin.mjs host",
+    "export": "node bin.mjs export",
+    "schema": "node bin.mjs schema",
+    "verify": "npm run check && npm run build && npm test"
+  },
+  "dependencies": {
+    "@fontsource-variable/assistant": "6.0.0",
+    "@fontsource-variable/frank-ruhl-libre": "6.0.0",
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/source-serif-4": "6.0.0",
+    "@hono/node-server": "2.2.0",
+    "d3-geo": "3.1.2",
+    "hono": "4.13.28",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "read-gedcom": "0.3.2",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2",
+    "zod": "4.6.7",
+    "vite": "8.4.6",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "3.1.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/topojson-client": "3.1.5",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}
