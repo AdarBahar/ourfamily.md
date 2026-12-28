@@ -1,6 +1,14 @@
 import { ui, isHebrew } from "./language";
 import { beginTreePinch, treeScale } from "./navigation";
-import { Fan, fanLayout, fanBounds, branchPreview } from "./fan";
+import {
+  Fan,
+  fanLayout,
+  fanBounds,
+  branchPreview,
+  fanBands,
+  labelThreshold,
+  fanZoomStep,
+} from "./fan";
 import {
   useCallback,
   useMemo,
@@ -174,8 +182,8 @@ export function Tree({
     };
   }, [depth, pedigree, branch]);
   const preview = useMemo(
-    () => (pedigree && depth === 2 ? branchPreview(pedigree) : null),
-    [pedigree, depth],
+    () => (pedigree && depth === 2 ? branchPreview(pedigree, compact) : null),
+    [pedigree, depth, compact],
   );
   const { nodes, lines } = chart
     ? { nodes: [], lines: [] }
@@ -189,6 +197,12 @@ export function Tree({
     moved = useRef(false);
   const hint = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const [fitted, setFitted] = useState(1);
+  const automatic = compact && limit === null && !!preview;
+  const bands = preview ? fanBands(preview, automatic ? scale : 0, fitted) : [];
+  const visibleDepth =
+    (chart?.depth ?? 0) +
+    bands.filter((b) => b.progress >= labelThreshold).length;
   const paint = () => {
     const { x, y, k } = pose.current;
     if (hint.current) hint.current.hidden = true;
@@ -211,7 +225,7 @@ export function Tree({
   );
   const showAll =
     chart && pedigree && (chart.depth < pedigree.depth || !!branch);
-  const chooseDepth = (value: number) => {
+  const chooseDepth = (value: number | null) => {
     selectBranch("");
     changeLimit(value);
   };
@@ -240,6 +254,7 @@ export function Tree({
         (h - topPad - bottomPad) / (bottom - top + extent),
       ),
     );
+    setFitted(z);
     pose.current = {
       x: w / 2 - (z * (left + right)) / 2,
       y: (h + topPad - bottomPad) / 2 - (z * (top + bottom)) / 2,
@@ -315,7 +330,7 @@ export function Tree({
       ro.disconnect();
       el.removeEventListener("wheel", wheel);
     };
-  }, [focus, g, phone, direction, chart, branch, portrait, landscape]);
+  }, [focus, g, phone, direction, chart, branch, portrait, landscape, limit]);
   useLayoutEffect(() => {
     changeLimit(null);
     selectBranch("");
@@ -335,7 +350,7 @@ export function Tree({
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.target instanceof HTMLSelectElement) return;
-        if (e.key === "+" || e.key === "=") zoom(1.2);
+        if (e.key === "+" || e.key === "=") zoom(automatic ? fanZoomStep : 1.2);
         if (e.key === "-") zoom(0.8);
         if (e.key === "0") branch ? selectBranch("") : fit();
         if (e.key.startsWith("Arrow")) {
@@ -451,19 +466,26 @@ export function Tree({
             <label className="layoutChoice generations">
               <Layers />
               <span>
-                {chart.depth + 1}{" "}
+                {visibleDepth + 1}{" "}
                 <span className="unit">{ui("generations")}</span>
               </span>
               <ChevronDown />
               <select
                 aria-label={ui("Tree depth")}
-                value={chart.depth}
+                value={automatic ? "auto" : chart.depth}
                 onChange={(e) =>
                   chooseDepth(
-                    +e.target.value === pedigree.depth ? 0 : +e.target.value,
+                    e.target.value === "auto"
+                      ? null
+                      : +e.target.value === pedigree.depth
+                        ? 0
+                        : +e.target.value,
                   )
                 }
               >
+                {compact && pedigree.depth > 2 && (
+                  <option value="auto">{ui("Automatic with zoom")}</option>
+                )}
                 {Array.from({ length: pedigree.depth }, (_, i) => (
                   <option key={i} value={i + 1}>
                     {i + 2} {ui("generations")}
@@ -495,7 +517,7 @@ export function Tree({
           <button
             type="button"
             aria-label={ui("Zoom out")}
-            onClick={() => zoom(0.8)}
+            onClick={() => zoom(1 / fanZoomStep)}
           >
             <Minus />
           </button>
@@ -505,7 +527,7 @@ export function Tree({
           <button
             type="button"
             aria-label={ui("Zoom in")}
-            onClick={() => zoom(1.25)}
+            onClick={() => zoom(fanZoomStep)}
           >
             <Plus />
           </button>
@@ -539,7 +561,7 @@ export function Tree({
       </div>
       {branches.length > 0 && chart && pedigree && (
         <div className="branchList">
-          <button type="button" onClick={() => chooseDepth(showAll ? 0 : 2)}>
+          <button type="button" onClick={() => chooseDepth(showAll ? 0 : null)}>
             {showAll ? <Expand /> : <Shrink />}
             {showAll
               ? ui("All {count} generations").replace(
@@ -590,6 +612,7 @@ export function Tree({
             portraits={portraits}
             compact={compact}
             preview={preview}
+            bands={bands}
             expand={expandBranch}
           />
         ) : (

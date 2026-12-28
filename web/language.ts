@@ -38,6 +38,7 @@ const hebrew: Record<string, string> = {
   "Return to the fan": "חזרה למניפה",
   "Return to the tree": "חזרה לעץ",
   "Fit image": "התאמת התמונה למסך",
+  "Automatic with zoom": "אוטומטי לפי הזום",
   "Tree depth": "מספר הדורות",
   generations: "דורות",
   "No parents shown for this person.": "אין הורים להצגה עבור אדם זה.",

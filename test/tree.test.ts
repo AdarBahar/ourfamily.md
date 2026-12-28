@@ -61,7 +61,7 @@ test("shared ancestors get separate slots, and a loop cannot repeat an identity 
   assert.equal(new Set(sectors.map((s) => s.path)).size, sectors.length);
 });
 
-import { branchPreview } from "../web/fan.tsx";
+import { branchPreview, fanBands, labelThreshold } from "../web/fan.tsx";
 test("mobile preview follows real branches and preserves uncertain relationships", () => {
   const graph = {
     ...sample,
@@ -91,4 +91,44 @@ test("mobile preview follows real branches and preserves uncertain relationships
     fan.sectors.map((s) => s.person.id),
     fanLayout(graph, "rosa").sectors.map((s) => s.person.id),
   );
+});
+
+test("mobile fan opens one real generation per zoom step without changing its fitted bounds", () => {
+  const graph = {
+    ...sample,
+    people: [
+      ...sample.people,
+      ...["A", "B", "C"].map((id) => ({ id, name: id })),
+    ],
+    relationships: [
+      ...sample.relationships,
+      ...["A", "B", "C"].map((id, i) => ({
+        id,
+        kind: "parent" as const,
+        from: id,
+        to: ["aldo", "A", "B"][i],
+      })),
+    ],
+  };
+  const layout = fanLayout(graph, "rosa", true);
+  const preview = branchPreview(layout)!;
+  const base = fanBounds(layout.sectors.filter((s) => s.depth <= 2));
+  const initial = fanBands(preview, 0.5, 0.5);
+  assert.equal(initial.at(-1)!.outer, -base.top + preview.padding);
+  for (const i of [0, 1, 2, 3, 2, 1, 0]) {
+    const bands = fanBands(preview, 0.5 * 1.25 ** i, 0.5);
+    assert.equal(bands.filter((b) => b.progress >= labelThreshold).length, i);
+    for (let j = 1; j < bands.length; j++) {
+      assert.equal(bands[j].outer - bands[j].thickness, bands[j - 1].outer);
+    }
+    if (i === 3) assert.equal(bands.at(-1)!.outer, layout.radius);
+    if (!i) assert.deepEqual(bands, initial);
+  }
+  const partial = fanBands(preview, 0.56, 0.5);
+  assert.ok(
+    partial[0].thickness > initial[0].thickness && partial[0].thickness < 112,
+  );
+  assert.equal(partial[1].progress, 0);
+  assert.equal(fanBands(preview, 0.3, 0.2)[0].progress, 0);
+  assert.deepEqual(fanBounds(layout.sectors.filter((s) => s.depth <= 2)), base);
 });
