@@ -1,5 +1,14 @@
 import { ui, isHebrew } from "./language";
-import { Fan, fanLayout, fanBounds, branchPreview } from "./fan";
+import { beginTreePinch, treeScale } from "./navigation";
+import {
+  Fan,
+  fanLayout,
+  fanBounds,
+  branchPreview,
+  fanBands,
+  labelThreshold,
+  fanZoomStep,
+} from "./fan";
 import {
   useCallback,
   useMemo,
@@ -173,8 +182,8 @@ export function Tree({
     };
   }, [depth, pedigree, branch]);
   const preview = useMemo(
-    () => (pedigree && depth === 2 ? branchPreview(pedigree) : null),
-    [pedigree, depth],
+    () => (pedigree && depth === 2 ? branchPreview(pedigree, compact) : null),
+    [pedigree, depth, compact],
   );
   const { nodes, lines } = chart
     ? { nodes: [], lines: [] }
@@ -184,9 +193,16 @@ export function Tree({
     layer = useRef<HTMLDivElement>(null);
   const pose = useRef({ x: 0, y: 0, k: 1 }),
     drag = useRef(new Map<number, [number, number]>()),
+    pinch = useRef<ReturnType<typeof beginTreePinch> | null>(null),
     moved = useRef(false);
   const hint = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const [fitted, setFitted] = useState(1);
+  const automatic = compact && limit === null && !!preview;
+  const bands = preview ? fanBands(preview, automatic ? scale : 0, fitted) : [];
+  const visibleDepth =
+    (chart?.depth ?? 0) +
+    bands.filter((b) => b.progress >= labelThreshold).length;
   const paint = () => {
     const { x, y, k } = pose.current;
     if (hint.current) hint.current.hidden = true;
@@ -209,7 +225,7 @@ export function Tree({
   );
   const showAll =
     chart && pedigree && (chart.depth < pedigree.depth || !!branch);
-  const chooseDepth = (value: number) => {
+  const chooseDepth = (value: number | null) => {
     selectBranch("");
     changeLimit(value);
   };
@@ -238,6 +254,7 @@ export function Tree({
         (h - topPad - bottomPad) / (bottom - top + extent),
       ),
     );
+    setFitted(z);
     pose.current = {
       x: w / 2 - (z * (left + right)) / 2,
       y: (h + topPad - bottomPad) / 2 - (z * (top + bottom)) / 2,
@@ -277,7 +294,7 @@ export function Tree({
     y = viewport.current!.clientHeight / 2,
   ) => {
     const p = pose.current,
-      k = Math.max(fan ? 0.08 : 0.18, Math.min(fan ? 8 : 3, p.k * factor));
+      k = treeScale(p.k * factor, fan);
     p.x = x - ((x - p.x) * k) / p.k;
     p.y = y - ((y - p.y) * k) / p.k;
     p.k = k;
@@ -313,12 +330,14 @@ export function Tree({
       ro.disconnect();
       el.removeEventListener("wheel", wheel);
     };
-  }, [focus, g, phone, direction, chart, branch, portrait, landscape]);
+  }, [focus, g, phone, direction, chart, branch, portrait, landscape, limit]);
   useLayoutEffect(() => {
     changeLimit(null);
     selectBranch("");
   }, [focus, compact]);
-  const drop = (e: React.PointerEvent) => drag.current.delete(e.pointerId);
+  const drop = (e: React.PointerEvent) => {
+    if (drag.current.delete(e.pointerId)) pinch.current = null;
+  };
   const people = new Map(g.people.map((p) => [p.id, p]));
   return (
     <section
@@ -331,7 +350,7 @@ export function Tree({
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.target instanceof HTMLSelectElement) return;
-        if (e.key === "+" || e.key === "=") zoom(1.2);
+        if (e.key === "+" || e.key === "=") zoom(automatic ? fanZoomStep : 1.2);
         if (e.key === "-") zoom(0.8);
         if (e.key === "0") branch ? selectBranch("") : fit();
         if (e.key.startsWith("Arrow")) {
@@ -347,8 +366,20 @@ export function Tree({
         if (hint.current) hint.current.hidden = true;
         if ((e.target as Element).closest(".treeControls,.reset,.branchList"))
           return;
-        drag.current.set(e.pointerId, [e.clientX, e.clientY]);
-        moved.current = drag.current.size > 1;
+        const points = drag.current;
+        if (points.size >= 2) return;
+        points.set(e.pointerId, [e.clientX, e.clientY]);
+        moved.current = points.size > 1;
+        if (points.size === 2) {
+          const [a, b] = points.values();
+          pinch.current = beginTreePinch(
+            pose.current,
+            a,
+            b,
+            e.currentTarget.getBoundingClientRect(),
+            fan,
+          );
+        }
       }}
       onPointerMove={(e) => {
         const points = drag.current,
@@ -383,27 +414,30 @@ export function Tree({
           dy = e.clientY - prev[1];
         if (!moved.current && Math.hypot(dx, dy) < 4) return;
         moved.current = true;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const other = [...points].find(([i]) => i !== e.pointerId)?.[1];
-        if (other) {
-          const rect = e.currentTarget.getBoundingClientRect();
-          zoom(
-            Math.hypot(e.clientX - other[0], e.clientY - other[1]) /
-              Math.max(1, Math.hypot(prev[0] - other[0], prev[1] - other[1])),
-            other[0] - rect.left,
-            other[1] - rect.top,
-          );
+        if (!e.currentTarget.hasPointerCapture(e.pointerId))
+          e.currentTarget.setPointerCapture(e.pointerId);
+        points.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pinch.current) {
+          const [a, b] = points.values();
+          pose.current = pinch.current(a, b);
         } else {
           pose.current.x += dx;
           pose.current.y += dy;
-          paint();
         }
-        points.set(e.pointerId, [e.clientX, e.clientY]);
+        paint();
       }}
       onPointerUp={drop}
       onPointerCancel={drop}
+      onLostPointerCapture={(e) => {
+        // A child can lose implicit capture when the viewport takes over.
+        if (e.target === e.currentTarget) drop(e);
+      }}
       onPointerLeave={(e) => {
-        drop(e);
+        if (
+          e.pointerType === "mouse" &&
+          !e.currentTarget.hasPointerCapture(e.pointerId)
+        )
+          drop(e);
         if (hint.current) hint.current.hidden = true;
       }}
       onClickCapture={(e) => {
@@ -432,19 +466,26 @@ export function Tree({
             <label className="layoutChoice generations">
               <Layers />
               <span>
-                {chart.depth + 1}{" "}
+                {visibleDepth + 1}{" "}
                 <span className="unit">{ui("generations")}</span>
               </span>
               <ChevronDown />
               <select
                 aria-label={ui("Tree depth")}
-                value={chart.depth}
+                value={automatic ? "auto" : chart.depth}
                 onChange={(e) =>
                   chooseDepth(
-                    +e.target.value === pedigree.depth ? 0 : +e.target.value,
+                    e.target.value === "auto"
+                      ? null
+                      : +e.target.value === pedigree.depth
+                        ? 0
+                        : +e.target.value,
                   )
                 }
               >
+                {compact && pedigree.depth > 2 && (
+                  <option value="auto">{ui("Automatic with zoom")}</option>
+                )}
                 {Array.from({ length: pedigree.depth }, (_, i) => (
                   <option key={i} value={i + 1}>
                     {i + 2} {ui("generations")}
@@ -476,7 +517,7 @@ export function Tree({
           <button
             type="button"
             aria-label={ui("Zoom out")}
-            onClick={() => zoom(0.8)}
+            onClick={() => zoom(1 / fanZoomStep)}
           >
             <Minus />
           </button>
@@ -486,7 +527,7 @@ export function Tree({
           <button
             type="button"
             aria-label={ui("Zoom in")}
-            onClick={() => zoom(1.25)}
+            onClick={() => zoom(fanZoomStep)}
           >
             <Plus />
           </button>
@@ -520,7 +561,7 @@ export function Tree({
       </div>
       {branches.length > 0 && chart && pedigree && (
         <div className="branchList">
-          <button type="button" onClick={() => chooseDepth(showAll ? 0 : 2)}>
+          <button type="button" onClick={() => chooseDepth(showAll ? 0 : null)}>
             {showAll ? <Expand /> : <Shrink />}
             {showAll
               ? ui("All {count} generations").replace(
@@ -571,6 +612,7 @@ export function Tree({
             portraits={portraits}
             compact={compact}
             preview={preview}
+            bands={bands}
             expand={expandBranch}
           />
         ) : (

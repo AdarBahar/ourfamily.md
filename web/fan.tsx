@@ -135,24 +135,50 @@ function wedge(
   return `M${point(inner, a)} L${point(outer, a)} A${outer},${outer} 0 0 1 ${point(outer, b)} L${point(inner, b)} A${inner},${inner} 0 0 0 ${point(inner, a)}Z`;
 }
 
-// Keep earlier generations visible as a narrow continuation of each branch.
-// The preview is a shortcut to the full-size sectors, not a second set of profiles.
-export function branchPreview(pedigree: ReturnType<typeof fanLayout>) {
+// Keep the fit bounds fixed. Only the bands outside the grandparents change
+// as the reader zooms, so expanding a generation never recenters the camera.
+export function branchPreview(
+  pedigree: ReturnType<typeof fanLayout>,
+  enabled = pedigree.portrait,
+) {
   const extra = pedigree.depth - 2;
-  if (!pedigree.portrait || extra < 1) return null;
+  if (!enabled || extra < 1) return null;
   const thickness = Math.min(15, 45 / extra);
   const arcs = pedigree.sectors
     .filter((s) => s.depth > 2)
     .map((s) => ({
       ...s,
-      shape: wedge(
-        s,
-        thickness,
-        core + 2 * ring + 4 + (s.depth - 2) * thickness,
-      ),
       branch: s.path.split("/").slice(0, 3).join("/") + "/",
     }));
-  return { arcs, padding: 4 + extra * thickness };
+  return { arcs, padding: 4 + extra * thickness, thickness, extra };
+}
+
+export const fanZoomStep = 1.25;
+export const labelThreshold = 0.8;
+type Band = { outer: number; thickness: number; progress: number };
+
+function smooth(t: number) {
+  t = Math.min(1, Math.max(0, t));
+  return t * t * (3 - 2 * t);
+}
+
+export function fanBands(
+  preview: NonNullable<ReturnType<typeof branchPreview>>,
+  scale: number,
+  fitted: number,
+) {
+  let outer = core + 2 * ring;
+  // Each successive ring needs more magnification to read narrower sectors.
+  // On short screens wait until even the first label has enough pixels.
+  const zoom = scale / Math.max(fitted, 0.43);
+  return Array.from({ length: preview.extra }, (_, i): Band => {
+    // One + tap opens one more generation. A pinch can stop between steps.
+    const progress = smooth((zoom / fanZoomStep ** i - 1) / (fanZoomStep - 1));
+    const thickness = preview.thickness + progress * (ring - preview.thickness);
+    if (!i) outer += 4 * (1 - progress);
+    outer += thickness;
+    return { outer, thickness, progress };
+  });
 }
 
 function labelLines(name: string, split = false) {
@@ -166,16 +192,22 @@ function labelLines(name: string, split = false) {
 
 function Caption({
   sector: s,
+  band,
   large,
   portrait,
 }: {
   sector: Sector;
+  band?: Band;
   large: boolean;
   portrait?: string;
 }) {
   const [broken, fail] = useState("");
   const angle = (s.start + s.end) / 2;
-  const r = s.depth ? core + ring * (s.depth - 0.5) : 0;
+  const r = band
+    ? band.outer - band.thickness / 2
+    : s.depth
+      ? core + ring * (s.depth - 0.5)
+      : 0;
   const [x, y] = point(r, angle);
   const narrow = (s.end - s.start) * rad * (r - ring / 2);
   const rotate = s.depth < 4 ? 0 : angle + (angle < 0 ? 90 : -90);
@@ -209,6 +241,7 @@ function Caption({
   return (
     <g
       transform={`translate(${x} ${y + (sizePhoto ? sizePhoto / 2 + 3 : 0)}) rotate(${rotate})`}
+      opacity={band && 0.75 + 0.25 * band.progress}
       textAnchor="middle"
       fill="#20231f"
       pointerEvents="none"
@@ -257,10 +290,12 @@ export const Fan = memo(function Fan({
   scale,
   portraits,
   preview,
+  bands,
   compact,
   expand,
 }: {
   preview: ReturnType<typeof branchPreview>;
+  bands: Band[];
   compact: boolean;
   expand: (path: string) => void;
   chart: ReturnType<typeof fanLayout>;
@@ -270,6 +305,9 @@ export const Fan = memo(function Fan({
 }) {
   const [active, trace] = useState("");
   const { radius, bottom, sectors } = chart;
+  const shown: (Sector & { branch?: string })[] = preview
+    ? [...sectors, ...preview.arcs]
+    : sectors;
   return (
     <svg
       data-detail={scale < 0.45 ? "small" : scale < 0.68 ? "medium" : "full"}
@@ -297,23 +335,13 @@ export const Fan = memo(function Fan({
           />
         </pattern>
       </defs>
-      {preview && (
-        <g className="fanPreview" aria-hidden="true">
-          {preview.arcs.map((s) => (
-            <g key={s.path} onClick={() => expand(s.branch)}>
-              <path
-                d={s.shape}
-                fill={s.color}
-                fillOpacity={Math.max(0.5, 1 - (s.depth - 3) * 0.13)}
-                stroke="var(--paper)"
-                strokeWidth={2}
-              />
-              {s.uncertain && <path d={s.shape} fill="url(#uncertainLink)" />}
-            </g>
-          ))}
-        </g>
-      )}
-      {sectors.map((s) => {
+      {shown.map((s) => {
+        const band = bands[s.depth - 3];
+        const shape = s.depth ? wedge(s, band?.thickness, band?.outer) : "";
+        const branch =
+          band && band.progress < labelThreshold ? s.branch : undefined;
+        const fullColor = Math.max(0.48, 1 - (s.depth - 1) * 0.105);
+        const previewColor = Math.max(0.5, 1 - (s.depth - 3) * 0.13);
         const name = [
           s.person.name,
           years(s.person),
@@ -322,20 +350,21 @@ export const Fan = memo(function Fan({
           .filter(Boolean)
           .join(", ");
         const photo = portraits.get(s.person.id);
-        const shape = s.depth ? wedge(s) : "";
-        const open = () => pick("person", s.person.id);
+        const open = () =>
+          branch ? expand(branch) : pick("person", s.person.id);
         return (
           <g
             key={s.path}
-            className="fanPerson"
+            className={branch ? "fanPreview" : "fanPerson"}
             data-depth={s.depth}
             data-name={s.person.name}
             role="button"
-            tabIndex={0}
+            tabIndex={branch ? -1 : 0}
+            aria-hidden={branch ? true : undefined}
             aria-label={name}
             onClick={open}
             onPointerEnter={(e) => {
-              if (e.pointerType === "mouse") trace(s.path);
+              if (!branch && e.pointerType === "mouse") trace(s.path);
             }}
             onPointerLeave={() => trace("")}
             onFocus={() => trace(s.path)}
@@ -358,7 +387,14 @@ export const Fan = memo(function Fan({
                   className="sector"
                   d={shape}
                   fill={s.color}
-                  fillOpacity={Math.max(0.48, 1 - (s.depth - 1) * 0.105)}
+                  fillOpacity={
+                    band
+                      ? previewColor +
+                        (fullColor - previewColor) * band.progress
+                      : fullColor
+                  }
+                  stroke={branch ? "var(--paper)" : undefined}
+                  strokeWidth={branch ? 2 : undefined}
                 />
                 {s.uncertain && <path d={shape} fill="url(#uncertainLink)" />}
               </>
@@ -375,11 +411,14 @@ export const Fan = memo(function Fan({
                 )}
               </>
             )}
-            <Caption
-              sector={s}
-              large={compact && s.depth <= 2 && scale < 0.84}
-              portrait={photo ? file("", photo, true) : undefined}
-            />
+            {!branch && (
+              <Caption
+                sector={s}
+                band={band}
+                large={compact && s.depth <= 2 && scale < 0.84}
+                portrait={photo ? file("", photo, true) : undefined}
+              />
+            )}
           </g>
         );
       })}
