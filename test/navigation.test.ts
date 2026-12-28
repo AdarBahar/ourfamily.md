@@ -134,3 +134,16 @@ test("fan and classic tree still pan at both zoom limits", () => {
     }
   }
 });
+
+test("a large classic tree can pinch from and back to its fitted overview", () => {
+  const pinch = beginTreePinch(
+    { x: 50, y: 0, k: 0.06 },
+    [0, 0],
+    [100, 0],
+    { left: 0, top: 0 },
+    false,
+    0.06,
+  );
+  assert.equal(pinch([0, 0], [150, 0]).k, 0.09);
+  assert.equal(pinch([0, 0], [30, 0]).k, 0.06);
+});

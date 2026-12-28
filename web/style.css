@@ -557,13 +557,6 @@ button.person.chosen:enabled:hover {
 .person:has(img) {
   padding-top: 18px;
 }
-.ascend {
-  position: absolute;
-  bottom: 100%;
-  left: calc(50% - 20px);
-  width: 40px;
-  color: var(--foil);
-}
 .toolbar,
 .reset {
   position: absolute;
@@ -1168,14 +1161,6 @@ button[aria-pressed="true"] {
     height: 36px;
     min-height: 36px;
   }
-  .ascend {
-    min-height: 32px;
-    background: var(--paper);
-    border-radius: 100%;
-    width: 32px;
-    left: calc(50% - 16px);
-    z-index: 1;
-  }
   .tree .limb {
     isolation: isolate;
   }
@@ -1383,31 +1368,9 @@ summary:hover {
   left: 0;
   top: 0;
 }
-.lines path[stroke-dasharray] {
-  stroke: var(--foil);
-}
 .person {
   padding: 0 4px;
 }
-.limb:is([data-parents], [data-generation="182"])
-  .person:not(.chosen, .possible):before,
-.limb:is([data-generation="-368"], [data-generation="-184"])
-  .person:not(.chosen, .possible):after {
-  position: absolute;
-  content: "";
-  width: 5px;
-  height: 5px;
-  left: calc(50% - 2.5px);
-  border-radius: 50%;
-  background: var(--thread);
-}
-.person:not(.chosen, .possible):before {
-  top: -2.5px;
-}
-.person:not(.chosen, .possible):after {
-  bottom: -2.5px;
-}
-
 .person strong {
   overflow-wrap: anywhere;
   font-size: 1.55rem;
@@ -1438,7 +1401,7 @@ summary:hover {
   outline: 3px solid var(--paper);
 }
 .tree .compactAncestor {
-  width: 100px;
+  width: 136px;
 }
 .tree .compactAncestor .person strong {
   font-size: 1.22rem;
@@ -1456,9 +1419,6 @@ summary:hover {
 .tree .compactAncestor .person img {
   width: 36px;
   top: -20px;
-}
-.limb:has(.person img) .ascend {
-  bottom: calc(100% + 24px);
 }
 .tree .reset {
   padding-inline: 12px;
@@ -1794,22 +1754,6 @@ body:lang(he) {
   .topActions .language {
     font-size: 14px;
   }
-}
-/* The partner's ancestor control cannot sit on the other branch's line. */
-.tree .limb[data-generation="0"] .ascend {
-  z-index: 2;
-  bottom: auto;
-  top: -20px;
-  left: auto;
-  inset-inline-end: 20px;
-  width: 40px;
-  min-height: 40px;
-  border-radius: 6px;
-  background: var(--card);
-  border: 1px solid var(--thin);
-}
-.tree .limb[data-generation="0"] .ascend:hover {
-  background: var(--muted);
 }
 
 .treeMode {

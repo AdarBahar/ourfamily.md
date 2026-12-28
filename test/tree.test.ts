@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layout } from "../web/tree.tsx";
+import { layout, kinship } from "../web/family-layout.ts";
 import { sample } from "../web/sample.ts";
 
 for (const phone of [true, false]) {
@@ -13,14 +13,14 @@ for (const phone of [true, false]) {
       for (const n of nodes) rows.set(n.y, [...(rows.get(n.y) || []), n]);
       assert.deepEqual(
         [...rows.keys()].sort((a, b) => a - b).map((y) => rows.get(y)!.length),
-        [4, 2, 2, 2],
+        [4, 2, 3, 2],
       );
       for (const [y, row] of rows) {
         const xs = row.map((n) => n.x).sort((a, b) => a - b);
         for (let i = 1; i < xs.length; i++)
-          assert(xs[i] - xs[i - 1] >= (phone && y === -368 ? 100 : 198));
+          assert(xs[i] - xs[i - 1] >= (phone ? 136 : 198));
       }
-      assert(lines.some((l) => l.weak));
+      assert(lines.some((l) => l.parts.some((p) => p.weak)));
     },
   );
 }
@@ -131,4 +131,111 @@ test("mobile fan opens one real generation per zoom step without changing its fi
   assert.equal(partial[1].progress, 0);
   assert.equal(fanBands(preview, 0.3, 0.2)[0].progress, 0);
   assert.deepEqual(fanBounds(layout.sectors.filter((s) => s.depth <= 2)), base);
+});
+
+test("classic tree preserves every generation and component when moving to a relative", () => {
+  const graph = structuredClone(sample);
+  let child = "luca";
+  for (let i = 0; i < 10; i++) {
+    const id = "ancestor-" + i;
+    graph.people.push({ id, name: "Earlier generation " + i });
+    graph.relationships.push({
+      id: "line-" + i,
+      kind: "parent",
+      from: id,
+      to: child,
+    });
+    child = id;
+  }
+  graph.people.push(
+    { id: "relative", name: "A sibling" },
+    { id: "unknown", name: "Unconnected" },
+  );
+  graph.relationships.push({
+    id: "sibling",
+    kind: "sibling",
+    from: "paolo",
+    to: "relative",
+  });
+  const { nodes, lines } = layout(graph, "rosa");
+  assert.equal(nodes.length, graph.people.length);
+  assert.deepEqual(
+    new Set(nodes.map((n) => n.id)),
+    new Set(graph.people.map((p) => p.id)),
+  );
+  assert.deepEqual(layout(graph, "relative").nodes, nodes);
+  const row = (id: string) => nodes.find((n) => n.id === id)!.y;
+  assert(row(child) < row("luca"));
+  assert.equal(row("relative"), row("paolo"));
+  assert.equal(nodes.find((n) => n.id === "relative")?.via?.id, "paolo");
+  assert(!lines.some((l) => l.members.includes("unknown")));
+  assert.equal(fanLayout(graph, "rosa").depth, 12);
+});
+
+test("a second partner and half siblings remain distinct with no invented partnership", () => {
+  const g = structuredClone(sample);
+  g.people.push(
+    { id: "other", name: "Another partner" },
+    { id: "child", name: "Child" },
+  );
+  g.relationships.push(
+    { id: "next", kind: "partner", from: "rosa", to: "other" },
+    { id: "first", kind: "parent", from: "rosa", to: "child" },
+    { id: "second", kind: "parent", from: "other", to: "child" },
+  );
+  const { nodes, lines } = layout(g, "rosa");
+  const at = (id: string) => nodes.find((n) => n.id === id)!;
+  assert.equal(at("other").y, at("paolo").y);
+  assert.equal(at("child").y, at("marta").y);
+  const descent = lines.filter(
+    (l) => l.members.includes("rosa") && l.members.length > 2,
+  );
+  const siblings = descent.find((l) => l.members.includes("marta"))!;
+  assert(siblings.members.includes("nina"));
+  assert(!siblings.members.includes("child"));
+  assert(
+    descent.some(
+      (l) => l.members.includes("other") && l.members.includes("child"),
+    ),
+  );
+  assert.equal(
+    lines.filter((l) => l.parts.length === 1 && l.parts[0].path.includes(" H"))
+      .length,
+    g.relationships.filter((r) => r.kind === "partner").length,
+  );
+  assert(
+    Math.abs(at("other").x - at("rosa").x) <
+      Math.abs(at("other").x - at("paolo").x),
+  );
+});
+
+test("tracing distinguishes parents, children, siblings and co-parents", () => {
+  const roles = kinship(sample, "rosa");
+  assert.equal(roles.get("ada")?.title, "Parent");
+  assert.equal(roles.get("ben")?.title, "Sibling");
+  assert.equal(roles.get("marta")?.title, "Child");
+  assert.equal(roles.get("paolo")?.title, "partner");
+  assert.equal(roles.has("luca"), false);
+  const noPartners = {
+    ...sample,
+    relationships: sample.relationships.filter((r) => r.kind !== "partner"),
+  };
+  assert.equal(kinship(noPartners, "rosa").get("paolo")?.title, "Co-parent");
+});
+
+test("sibling links point back to the connected family regardless of input direction", () => {
+  const g = structuredClone(sample);
+  for (const id of ["first", "next", "last"]) {
+    g.people.push({ id, name: id });
+    g.relationships.push({
+      id: "s-" + id,
+      kind: "sibling",
+      from: id,
+      to: "paolo",
+    });
+  }
+  const { nodes } = layout(g, "rosa");
+  assert.equal(nodes.find((n) => n.id === "paolo")?.via, undefined);
+  for (const id of ["first", "next", "last"])
+    assert.equal(nodes.find((n) => n.id === id)?.via?.id, "paolo");
 });

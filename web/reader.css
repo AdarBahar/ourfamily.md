@@ -152,27 +152,94 @@
   stroke: var(--ink);
   stroke-opacity: 1;
 }
-.fanArt:is([data-detail="small"], [data-detail="medium"]) .fanYear,
-.fanArt[data-detail="small"]
-  .fanPerson:not([data-depth="0"], [data-depth="1"], [data-depth="2"])
-  text {
-  visibility: hidden;
+.fanArt:is([data-detail="small"], [data-detail="medium"]) .fanYear {
+  display: none;
 }
-.fanArt[data-detail="small"]
-  .fanPerson:is([data-depth="0"], [data-depth="1"], [data-depth="2"])
-  text:not(.fanYear) {
-  font-size: 1.4rem;
+.classicTree {
+  --branch: #899890;
 }
-.tree .person.chosen {
+.classicTree [data-tone="0"] {
+  --branch: #b08b59;
+}
+.classicTree [data-tone="1"] {
+  --branch: #68a175;
+}
+.classicTree [data-tone="2"] {
+  --branch: #608fac;
+}
+.classicTree [data-tone="3"] {
+  --branch: #be7771;
+}
+.classicTree [data-tone="4"] {
+  --branch: #878b55;
+}
+.classicTree [data-tone="5"] {
+  --branch: #807e9b;
+}
+.classicTree .lines g {
+  stroke: var(--branch);
+  stroke-linejoin: round;
+}
+.classicTree .lines .gap {
+  stroke: var(--paper);
+}
+.classicTree .person .kinship {
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+}
+.classicTree .person {
+  -webkit-touch-callout: none;
   border-radius: 16px;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1px var(--thin),
-    0 5px 24px #3031210c;
+  background: color-mix(in srgb, var(--branch) 13%, var(--card));
+  box-shadow: inset 0 0 0 1.4px
+    color-mix(in srgb, var(--branch) 46%, transparent);
 }
-.tree .person.chosen small {
+.classicTree .person.possible {
+  outline: 2px dashed var(--foil);
+  box-shadow: none;
+}
+.classicTree .person.chosen {
+  background: var(--ink);
+  color: var(--paper);
+}
+.classicTree .person.chosen small {
+  color: var(--paper);
+}
+.classicTree [data-trace="false"] {
+  opacity: 0.32;
+}
+.classicTree .limb[data-trace="false"] {
+  opacity: 1;
+  background: var(--paper);
+}
+.classicTree .limb[data-trace="false"] > button {
+  opacity: 0.38;
+}
+.classicTree .lines [data-trace="true"] {
+  stroke: var(--ink);
+}
+.classicTree [data-trace="true"] .person:not(.chosen) {
+  background: color-mix(in srgb, var(--branch) 25%, var(--card));
+}
+.classicTree .relationCaption {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 5px;
+  min-height: 24px;
+  max-width: 110%;
+  font-size: 14px;
   color: var(--faded);
+  background: var(--paper);
+}
+.relationCaption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .explorer nav button {
   font-size: var(--caption);

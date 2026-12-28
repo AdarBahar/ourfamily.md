@@ -48,11 +48,10 @@ export function fanLayout(g: Graph, focus: string, portrait = false) {
     depth = Math.max(child.depth, depth);
     const links = parents.get(child.person.id) ?? [];
     if (!links.length) return;
-    if (child.depth >= 9) {
-      truncated = true;
-      return;
-    }
-    const angle = (child.end - child.start) / Math.max(2, links.length);
+    // Reuse a narrow sector for a single known parent on a deep, sparse line.
+    const angle =
+      (child.end - child.start) /
+      Math.max(child.depth < 5 ? 2 : 1, links.length);
     links.forEach((r, i) => {
       if (seen.has(r.from)) return;
       const person = people.get(r.from)!;
@@ -219,7 +218,7 @@ function Caption({
   const year =
     s.person.born || s.person.died ? years(s.person).replace(/ – /g, "–") : "";
   const date = year && !large && (s.depth < 3 || narrow > 51);
-  const photoSizes = large ? [48, 42, 42] : [46, 34, 34, 29];
+  const photoSizes = large ? [48, 42, 42, 30] : [46, 34, 34, 29];
   const sizePhoto =
     portrait && broken !== portrait ? (photoSizes[s.depth] ?? 0) : 0;
   const height = sizePhoto
@@ -227,7 +226,7 @@ function Caption({
     : s.depth < 3
       ? 90
       : narrow - Math.min(5, narrow * 0.15);
-  const fontSizes = large ? [26, 23, 23] : [22, 18.5, 18.5];
+  const fontSizes = large ? [26, 23, 23, 21, 20, 19] : [22, 18.5, 18.5];
   const size = Math.min(
     fontSizes[s.depth] ?? 16.5,
     height / (lines.length * 1.1 + (date ? 1 : 0)),
@@ -415,7 +414,7 @@ export const Fan = memo(function Fan({
               <Caption
                 sector={s}
                 band={band}
-                large={compact && s.depth <= 2 && scale < 0.84}
+                large={compact && scale < 0.84}
                 portrait={photo ? file("", photo, true) : undefined}
               />
             )}

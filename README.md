@@ -27,7 +27,9 @@ Open [127.0.0.1:8820](http://127.0.0.1:8820) and select **Rosa Marin**. Follow h
   <img src="docs/timeline.png" width="32%" alt="The timeline filtered to Rosa’s life between 1944 and 1958, with a citation for her crossing">
 </p>
 
-On a phone, the fan starts with up to three generations. Tap a thin outer ring to explore an older branch, or show all generations. Switch to the [classic tree](docs/classic.png) to see a partner and children.
+The tree opens as an ancestor fan. On a phone, it starts with up to three generations. Pinch to reveal older generations or tap an outer ring to zoom to a branch. Pan across to explore another branch.
+
+Switch to the [classic tree](docs/classic.png) to explore everyone on one canvas. All branches are expanded. Hover over a name or press and hold it on a touchscreen to see how the highlighted relatives are connected. Use **Go to person** to jump to a relative or **Fit tree** to see the whole family. Your browser remembers the layout you choose for this site. Shared links still open the layout specified in the link.
 
 **One event connects the views.** Record Rosa’s crossing once. It appears in her life story, on the family timeline and on the globe. A relative can follow the citation back to the letter and see which details are still uncertain.
 
