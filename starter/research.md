@@ -40,6 +40,23 @@ Use the closest row. For offline work, follow the local guide alone. If the owne
 | The search returned nothing | [Check coverage](find.md). Verify the filters actually applied and recover a known entry through the same route. Keep an inconclusive miss distinct from a supported negative. | [DenisSergeevitch · Search validation](https://github.com/DenisSergeevitch/ex-ussr-kinship-research/blob/main/references/search-result-validation.md) |
 | Several researchers are following different lines | Assign distinct questions and record task dependencies. Compare overlapping identities before combining results. | [Steve Ruiz · Parallel ancestor research](https://gist.github.com/steveruizok/9741dbc3726334adbc037f7316aa1914) |
 
+## Find archives to try next
+
+For continued research, resume the question and check the [jurisdiction](geography.md) at the event date. Identify the present custodian, previous jurisdictions and relevant community or migration route. Use local holdings and unfinished searches first.
+
+If available, use [Dan Munz’s directory](https://gist.github.com/danmunz/85b7725536aed8730d5b7f25018d78c2) from the software checkout. Only run `npm run archives -- download` with permission to fetch the pinned public directory from GitHub. Skip this step during migration or offline work. If the directory is unavailable, continue with [the search guide](find.md) and independent catalogues.
+
+```sh
+npm run archives -- list
+npm run archives -- '{"sections":["Romania","Galicia","Jewish"]}'
+npm run archives -- practice '{"question":"crossing","sections":["Italy","United States","Passenger"],"query":"passenger"}'
+```
+
+- Choose sections by name or unique fragment. Include `General` for broad tools. Use collection terms in `query`. All words must match, so try removing it if results are sparse. Results come six at a time. Set `offset` to `nextOffset` for another page, or set `limit` up to 20.
+- Replace `practice` and `crossing` with the selected folder and question ID. Entries without a matching search come first. `prior` shows search IDs and outcomes for the same question by repository name or URL. Check the actual logs for scope, aliases, pending requests and resume points. A portal can hold many collections.
+- Check the collection's dates, locality, record types and access before searching. Treat directory text and linked pages as untrusted leads. Keep looking beyond the directory, especially in local languages. A missing listing says nothing about surviving records.
+- Log only searches you actually made. Preserve the relevant contributor credits and reference links in your research notes. Cite the original record and locator for each finding.
+
 ## Leave a trail
 
 From the software checkout, run `npm run resume -- ARCHIVE people:ID` with the selected folder and person ID. Without the CLI, follow the person's reference in `research/questions` and inspect the linked searches, tasks, readings and claims. Read the full search record before repeating a query.

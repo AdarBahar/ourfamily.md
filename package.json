@@ -19,6 +19,7 @@
     "validate": "node bin.mjs validate",
     "start": "node bin.mjs serve",
     "serve": "node bin.mjs serve",
+    "archives": "node bin.mjs archives",
     "find": "node bin.mjs find",
     "resume": "node bin.mjs resume",
     "edition": "node bin.mjs edition",

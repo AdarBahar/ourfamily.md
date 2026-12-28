@@ -69,6 +69,7 @@ schema [collection]             Print a single field specification
 import file.ged|tree.json [new-folder]
 resume [folder] [people:id|JSON]
 find [folder] [name|JSON]
+archives download | list | [folder] JSON   Find repositories for a research question
 export [folder] [new.json]      Private JSON snapshot without binaries
 edition [folder] new-folder     Copy only published records and files
 build [folder] [new-folder]     Generate a static site
@@ -83,6 +84,11 @@ export async function run(args: string[]) {
   const root = resolve(v || (cmd === "host" ? "edition" : "family"));
   if (!cmd || cmd === "--help") {
     console.log(help);
+    return;
+  }
+  if (cmd === "archives") {
+    const { archives } = await import("./archives.ts");
+    out(await archives(args.slice(1)));
     return;
   }
   if (cmd === "build") {
