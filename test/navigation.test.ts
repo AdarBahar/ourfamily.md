@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { geoOrthographic } from "d3-geo";
-import { rotateGlobe, wheelAction, zoomGlobe } from "../web/navigation.ts";
+import {
+  beginTreePinch,
+  rotateGlobe,
+  wheelAction,
+  zoomGlobe,
+} from "../web/navigation.ts";
 import { span, density, matches, shiftPeriod } from "../web/periods.ts";
 
 test("swipes, mouse wheel ticks and trackpad pinches use distinct gestures", () => {
@@ -81,4 +86,51 @@ test("moving the time window preserves its size at either boundary", () => {
     start: 1830,
     end: 1850,
   });
+});
+
+test("two fingers can pan perpendicular to their span without zooming", () => {
+  const start = { x: 195, y: 333, k: 0.5 };
+  const move = beginTreePinch(
+    start,
+    [145, 407],
+    [245, 407],
+    { left: 0, top: 100 },
+    true,
+  );
+  move([145, 467], [245, 407]);
+  assert.deepEqual(move([145, 467], [245, 467]), { ...start, y: 393 });
+});
+
+test("a moving pinch keeps the midpoint anchored in a scrolled viewport", () => {
+  const move = beginTreePinch(
+    { x: 50, y: 40, k: 0.5 },
+    [110, 160],
+    [210, 160],
+    { left: 10, top: 60 },
+    true,
+  );
+  // Midpoint in the chart moves from (150, 100) to (180, 160).
+  const end = move([90, 220], [290, 220]);
+  assert.deepEqual(end, { x: -20, y: 40, k: 1 });
+  assert.deepEqual(move([210, 160], [110, 160]), { x: 50, y: 40, k: 0.5 });
+});
+
+test("fan and classic tree still pan at both zoom limits", () => {
+  for (const fan of [true, false]) {
+    for (const k of fan ? [0.08, 8] : [0.18, 3]) {
+      const move = beginTreePinch(
+        { x: 100, y: 100, k },
+        [50, 100],
+        [150, 100],
+        { left: 0, top: 0 },
+        fan,
+      );
+      const half = k > 1 ? 80 : 0;
+      assert.deepEqual(move([120 - half, 110], [120 + half, 110]), {
+        x: 120,
+        y: 110,
+        k,
+      });
+    }
+  }
 });

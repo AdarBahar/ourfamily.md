@@ -93,3 +93,35 @@ export function wheelAction({
   }
   return { dx: -x, dy: -y };
 }
+
+type Point = [number, number];
+type TreePose = { x: number; y: number; k: number };
+
+export function treeScale(scale: number, fan: boolean) {
+  return fan ? clamp(scale, 0.08, 8) : clamp(scale, 0.18, 3);
+}
+
+// Keep the same tree point under the moving midpoint. Pointer moves arrive
+// one finger at a time, so measure from a fixed start even at zoom limits.
+export function beginTreePinch(
+  pose: TreePose,
+  a: Point,
+  b: Point,
+  { left, top }: Pick<DOMRect, "left" | "top">,
+  fan: boolean,
+) {
+  const distance = (p: Point, q: Point) =>
+    Math.max(1, Math.hypot(p[0] - q[0], p[1] - q[1]));
+  const start = distance(a, b);
+  const { x, y, k: scale } = pose;
+  const anchorX = ((a[0] + b[0]) / 2 - left - x) / scale;
+  const anchorY = ((a[1] + b[1]) / 2 - top - y) / scale;
+  return (p: Point, q: Point): TreePose => {
+    const k = treeScale((scale * distance(p, q)) / start, fan);
+    return {
+      x: (p[0] + q[0]) / 2 - left - anchorX * k,
+      y: (p[1] + q[1]) / 2 - top - anchorY * k,
+      k,
+    };
+  };
+}
