@@ -169,6 +169,13 @@ function Unlock() {
     </form>
   );
 }
+const layoutKey = "family.treeLayout:" + siteRoot.pathname;
+function savedLayout() {
+  try {
+    if (localStorage.getItem(layoutKey) === "Tree") return "Tree";
+  } catch {}
+  return "Fan";
+}
 function Explorer({
   data,
   language,
@@ -195,7 +202,7 @@ function Explorer({
       view: !g.people.length
         ? "Sources"
         : page === "Tree" && !classic
-          ? "Fan"
+          ? savedLayout()
           : page,
       focus: g.people.some((p) => p.id === f) ? f : g.root || "",
       history: kind && id ? [{ kind, id } as Selection] : [],
@@ -204,7 +211,7 @@ function Explorer({
   const [shelf, setShelf] = useState<Selection[]>([]);
   const [nav, update] = useState(read);
   const { history, focus, view } = nav;
-  const [layout, setLayout] = useState(view === "Tree" ? "Tree" : "Fan");
+  const [layout, setLayout] = useState(savedLayout);
   const inTree = view === "Tree" || view === "Fan";
   useEffect(() => {
     if (inTree) setLayout(view);
@@ -393,7 +400,16 @@ function Explorer({
       </header>
       <div className="stage" key={view}>
         {view === "Tree" || view === "Fan" ? (
-          <Tree {...ctx} fan={view === "Fan"} switchView={go} />
+          <Tree
+            {...ctx}
+            fan={view === "Fan"}
+            switchView={(choice) => {
+              try {
+                localStorage.setItem(layoutKey, choice);
+              } catch {}
+              go(choice);
+            }}
+          />
         ) : view === "Timeline" ? (
           <Timeline {...ctx} />
         ) : view === "Sources" ? (

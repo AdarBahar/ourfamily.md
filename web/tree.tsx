@@ -21,7 +21,7 @@ import {
   Minus,
   Plus,
   Scan,
-  ChevronUp,
+  LocateFixed,
   Undo2,
   Network,
   ChartPie,
@@ -32,104 +32,9 @@ import {
   Shrink,
 } from "lucide-react";
 
-import { years, Face, Props, relative, tentative } from "./common";
-import type { Graph } from "../src/graph";
-type Node = { id: string; x: number; y: number; expand: boolean };
-type Line = { path: string; weak: boolean };
-export function layout(g: Graph, id: string, phone = false) {
-  const nodes: Node[] = [],
-    lines: Line[] = [];
-  const up = (x: string) =>
-    g.relationships.filter((r) => r.kind === "parent" && r.to === x);
-  const add = (key: string, x: number, y: number, expand = false) =>
-    nodes.push({ id: key, x, y, expand });
-  const path = (d: string, weak = false) => lines.push({ path: d, weak });
-  const link = (
-    x: number,
-    y: number,
-    to: number,
-    bottom: number,
-    weak: boolean,
-  ) => {
-    const h = (y + bottom) / 2,
-      dx = Math.sign(to - x),
-      r = Math.min(15, Math.abs(to - x) / 2);
-    path(
-      "M" +
-        x +
-        " " +
-        y +
-        " V" +
-        (h - r) +
-        " q0 " +
-        r +
-        " " +
-        dx * r +
-        " " +
-        r +
-        " H" +
-        (to - dx * r) +
-        " q" +
-        dx * r +
-        " 0 " +
-        dx * r +
-        " " +
-        r +
-        " V" +
-        bottom,
-      weak,
-    );
-  };
-  const kids = g.relationships.filter(
-    (r) => r.kind === "parent" && r.from === id,
-  );
-  const spouse = g.relationships.find(
-    (r) => r.kind === "partner" && (r.from === id || r.to === id),
-  );
-  const partner = spouse && relative(spouse, id);
-  const joint =
-    partner &&
-    kids.length &&
-    kids.every((c) => up(c.to).some((p) => p.from === partner));
-  const step = phone ? 212 : 248;
-  const x0 = partner ? -step / 2 : 0;
-  add(id, x0, 0);
-  if (partner) {
-    add(partner, step / 2, 0, !!up(partner).length);
-    path("M" + (x0 + 99) + " 0 H" + (-x0 - 99), tentative(spouse!));
-  }
-  kids.forEach((r, i) => {
-    const x = (i - (kids.length - 1) / 2) * step;
-    add(r.to, x, 182);
-    link(
-      joint ? 0 : x0,
-      joint ? 0 : 44,
-      x,
-      138,
-      tentative(r) ||
-        (!!joint && up(r.to).some((p) => p.from === partner && tentative(p))),
-    );
-  });
-  const parents = up(id);
-  // One horizontal band per generation, including on narrow screens.
-  const pitch = phone ? 108 : step;
-  const widths = parents.map((r) => Math.max(step, up(r.from).length * pitch));
-  const center = phone && parents.length > 1 ? 0 : x0;
-  let left = center - widths.reduce((a, b) => a + b, 0) / 2;
-  parents.forEach((r, i) => {
-    const x = left + widths[i] / 2;
-    add(r.from, x, -184);
-    link(x, -140, x0, -44, tentative(r));
-    const ancestors = up(r.from);
-    ancestors.forEach((a, j) => {
-      const xx = x + (j - (ancestors.length - 1) / 2) * pitch;
-      add(a.from, xx, -368, !!up(a.from).length);
-      link(xx, -324, x, -228, tentative(a));
-    });
-    left += widths[i];
-  });
-  return { nodes, lines };
-}
+import { years, Face, Props, tentative } from "./common";
+import { layout, kinship } from "./family-layout";
+export { layout };
 function isShortScreen() {
   return (
     window.innerWidth <= 960 &&
@@ -148,6 +53,7 @@ export function Tree({
   fan,
   switchView,
 }: Props & { fan: boolean; switchView: (view: string) => void }) {
+  const [tracing, trace] = useState("");
   const [phone, small] = useState(window.innerWidth < 650);
   const [landscape, setLandscape] = useState(isShortScreen);
   const compact = phone || landscape;
@@ -169,10 +75,6 @@ export function Tree({
   );
   const chart = useMemo(() => {
     if (!pedigree) return null;
-    if (branch) {
-      const sectors = pedigree.sectors.filter((s) => s.path.startsWith(branch));
-      if (sectors.length) return { ...pedigree, sectors };
-    }
     if (!depth || depth >= pedigree.depth) return pedigree;
     return {
       ...pedigree,
@@ -180,14 +82,32 @@ export function Tree({
       truncated: false,
       sectors: pedigree.sectors.filter((s) => s.depth <= depth),
     };
-  }, [depth, pedigree, branch]);
+  }, [depth, pedigree]);
   const preview = useMemo(
-    () => (pedigree && depth === 2 ? branchPreview(pedigree, compact) : null),
-    [pedigree, depth, compact],
+    () =>
+      pedigree && limit === null ? branchPreview(pedigree, compact) : null,
+    [pedigree, limit, compact],
   );
-  const { nodes, lines } = chart
-    ? { nodes: [], lines: [] }
-    : layout(g, focus, phone);
+  const { nodes, lines } = useMemo(
+    () =>
+      fan
+        ? { nodes: [], lines: [] }
+        : layout(g, g.root || g.people[0]?.id, phone),
+    [g, fan, phone],
+  );
+  const roles = useMemo(
+    () => (tracing ? kinship(g, tracing) : null),
+    [g, tracing],
+  );
+  const hold = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hold.current), []);
+  const minimum = useRef(0.18);
+  const people = useMemo(() => new Map(g.people.map((p) => [p.id, p])), [g]);
+  const sorted = useMemo(
+    () =>
+      fan ? [] : g.people.toSorted((a, b) => a.name.localeCompare(b.name)),
+    [g, fan],
+  );
   const direction = isHebrew() ? -1 : 1;
   const viewport = useRef<HTMLDivElement>(null),
     layer = useRef<HTMLDivElement>(null);
@@ -198,14 +118,15 @@ export function Tree({
   const hint = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [fitted, setFitted] = useState(1);
-  const automatic = compact && limit === null && !!preview;
-  const bands = preview ? fanBands(preview, automatic ? scale : 0, fitted) : [];
+  const automatic = !!preview;
+  const bands = preview ? fanBands(preview, scale, fitted) : [];
   const visibleDepth =
     (chart?.depth ?? 0) +
     bands.filter((b) => b.progress >= labelThreshold).length;
   const paint = () => {
     const { x, y, k } = pose.current;
     if (hint.current) hint.current.hidden = true;
+    trace("");
     layer.current!.style.transform =
       "translate(" + x + "px," + y + "px) scale(" + k + ")";
     setScale(k);
@@ -236,7 +157,9 @@ export function Tree({
   const fitFan = () => {
     if (!chart) return;
     const { width: w, height: h } = viewport.current!.getBoundingClientRect();
-    const { left, right, top, bottom } = fanBounds(chart.sectors);
+    // A branch jump changes the camera only. Neighbouring sectors stay on the canvas.
+    const path = branches.some((s) => s.path === branch) ? branch : "/";
+    const { left, right, top, bottom } = fanBounds(chart.sectors, path);
     const topPad = landscape ? 12 : focus !== g.root ? 64 : portrait ? 40 : 24;
     const bottomPad = portrait
       ? branches.length
@@ -262,49 +185,68 @@ export function Tree({
     };
     paint();
   };
-  const fit = () => {
-    const { width: w, height: h } = viewport.current!.getBoundingClientRect(),
-      yy = nodes.map((n) => n.y);
+  const fit = (person?: string, opening = false) => {
     if (chart) return fitFan();
-    const left = Math.min(
-      ...nodes.map((n) => n.x - (phone && n.y === -368 ? 51 : 99)),
+    const { width: w, height: h } = viewport.current!.getBoundingClientRect();
+    const xs = nodes.map((n) => n.x),
+      ys = nodes.map((n) => n.y);
+    const left = Math.min(...xs),
+      right = Math.max(...xs);
+    const top = Math.min(...ys) - 94,
+      bottom = Math.max(...nodes.map((n) => n.y + (n.via ? 76 : 52)));
+    const topPad = focus !== g.root ? 64 : phone ? 44 : 12;
+    const bottomPad = w <= 740 ? 120 : 84;
+    const overview = Math.min(
+      1.12,
+      (w - (phone ? 16 : 64)) / (right - left + (phone ? 136 : 198)),
+      Math.max(64, h - topPad - bottomPad) / (bottom - top),
     );
-    const right = Math.max(
-      ...nodes.map((n) => n.x + (phone && n.y === -368 ? 51 : 99)),
-    );
-    const mid = (Math.min(...yy) + Math.max(...yy)) / 2;
-    const z = Math.max(
-      phone ? 0.65 : 0.4,
-      Math.min(
-        1.12,
-        (w - (phone ? 16 : 80)) / (right - left),
-        (h - (phone ? 172 : 116)) / (Math.max(...yy) - Math.min(...yy) + 88),
-      ),
-    );
+    minimum.current = Math.min(0.18, overview);
+    const target = nodes.find((n) => n.id === person);
+    // Keep labels readable when the tree is many screens wide. Fit always
+    // shows the entire drawing, including families outside the main line.
+    const z = opening
+      ? Math.max(phone ? 0.7 : 0.58, overview)
+      : target
+        ? Math.max(1, overview)
+        : overview;
+    const halfHeight = (h - topPad - bottomPad) / (2 * z);
+    const midY = (top + bottom) / 2;
+    const startY = target
+      ? Math.max(
+          target.y - halfHeight + 72,
+          Math.min(target.y + halfHeight - 90, midY),
+        )
+      : midY;
+    const centerX = (left + right) / 2;
+    const x = opening && overview === z ? centerX : (target?.x ?? centerX);
+    const y = opening ? startY : (target?.y ?? midY);
     pose.current = {
-      x: w / 2 - (direction * z * (left + right)) / 2,
-      y: h / 2 - (phone ? 38 : 28) - z * mid,
+      x: w / 2 - direction * z * x,
+      y: (h + topPad - bottomPad) / 2 - z * y,
       k: z,
     };
     paint();
   };
+  const resetCamera = () => (branch ? chooseDepth(0) : fit());
   const zoom = (
     factor: number,
     x = viewport.current!.clientWidth / 2,
     y = viewport.current!.clientHeight / 2,
   ) => {
     const p = pose.current,
-      k = treeScale(p.k * factor, fan);
+      k = treeScale(p.k * factor, fan, minimum.current);
     p.x = x - ((x - p.x) * k) / p.k;
     p.y = y - ((y - p.y) * k) / p.k;
     p.k = k;
     paint();
   };
   useLayoutEffect(() => {
+    const openView = () => fit(focus, focus === g.root);
     const el = viewport.current!,
-      ro = new ResizeObserver(fit);
+      ro = new ResizeObserver(openView);
     ro.observe(el);
-    fit();
+    openView();
     function wheel(e: WheelEvent) {
       e.preventDefault();
       const r = el.getBoundingClientRect();
@@ -334,14 +276,16 @@ export function Tree({
   useLayoutEffect(() => {
     changeLimit(null);
     selectBranch("");
-  }, [focus, compact]);
+  }, [focus, compact, fan]);
   const drop = (e: React.PointerEvent) => {
     if (drag.current.delete(e.pointerId)) pinch.current = null;
+    window.clearTimeout(hold.current);
+    if (e.pointerType === "touch") trace("");
   };
-  const people = new Map(g.people.map((p) => [p.id, p]));
+
   return (
     <section
-      className={fan ? "tree fanTree" : "tree"}
+      className={fan ? "tree fanTree" : "tree classicTree"}
       data-compact={
         compact && fan ? (portrait ? "portrait" : "landscape") : undefined
       }
@@ -352,7 +296,7 @@ export function Tree({
         if (e.target instanceof HTMLSelectElement) return;
         if (e.key === "+" || e.key === "=") zoom(automatic ? fanZoomStep : 1.2);
         if (e.key === "-") zoom(0.8);
-        if (e.key === "0") branch ? selectBranch("") : fit();
+        if (e.key === "0") resetCamera();
         if (e.key.startsWith("Arrow")) {
           e.preventDefault();
           pose.current.x +=
@@ -364,12 +308,22 @@ export function Tree({
       }}
       onPointerDown={(e) => {
         if (hint.current) hint.current.hidden = true;
+        trace("");
         if ((e.target as Element).closest(".treeControls,.reset,.branchList"))
           return;
         const points = drag.current;
         if (points.size >= 2) return;
         points.set(e.pointerId, [e.clientX, e.clientY]);
         moved.current = points.size > 1;
+        window.clearTimeout(hold.current);
+        const touched = (e.target as Element).closest<HTMLElement>(".person")
+          ?.dataset.id;
+        if (touched && e.pointerType === "touch" && points.size === 1) {
+          hold.current = window.setTimeout(() => {
+            moved.current = true;
+            trace(touched);
+          }, 350);
+        }
         if (points.size === 2) {
           const [a, b] = points.values();
           pinch.current = beginTreePinch(
@@ -378,6 +332,7 @@ export function Tree({
             b,
             e.currentTarget.getBoundingClientRect(),
             fan,
+            minimum.current,
           );
         }
       }}
@@ -387,7 +342,7 @@ export function Tree({
         const tip = hint.current;
         if (tip && e.pointerType === "mouse") {
           const label = (e.target as Element)
-            .closest(".fanPerson")
+            .closest("[data-name]")
             ?.getAttribute("data-name");
           tip.hidden = !!prev || !label;
           if (!tip.hidden && label) {
@@ -413,6 +368,7 @@ export function Tree({
         const dx = e.clientX - prev[0],
           dy = e.clientY - prev[1];
         if (!moved.current && Math.hypot(dx, dy) < 4) return;
+        window.clearTimeout(hold.current);
         moved.current = true;
         if (!e.currentTarget.hasPointerCapture(e.pointerId))
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -451,18 +407,16 @@ export function Tree({
         }
       }}
     >
-      {chart && (
-        <div
-          className="fanHint"
-          dir="auto"
-          aria-hidden="true"
-          hidden
-          ref={hint}
-        />
-      )}
+      <div
+        className="fanHint"
+        dir="auto"
+        aria-hidden="true"
+        hidden
+        ref={hint}
+      />
       <div className="treeControls">
         <div className="treeMode">
-          {!branch && chart && pedigree && pedigree.depth > 1 && (
+          {chart && pedigree && pedigree.depth > 1 && (
             <label className="layoutChoice generations">
               <Layers />
               <span>
@@ -494,6 +448,31 @@ export function Tree({
               </select>
             </label>
           )}
+          {!fan && (
+            <label className="layoutChoice">
+              <LocateFixed />
+              <span>{ui("Go to person")}</span>
+              <ChevronDown />
+              <select
+                aria-label={ui("Go to person")}
+                value=""
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (id === focus) fit(id);
+                  else onFocus(id);
+                }}
+              >
+                <option value="" disabled>
+                  {ui("Go to person")}
+                </option>
+                {sorted.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="layoutChoice">
             {fan ? <ChartPie /> : <Network />}
             <span>{ui(fan ? "Fan chart" : "Classic tree")}</span>
@@ -504,8 +483,7 @@ export function Tree({
               onChange={(e) => switchView(e.target.value)}
             >
               <option value="Tree">
-                {ui("Classic tree")} ·{" "}
-                {ui("Close family, including partners and children")}
+                {ui("Classic tree")} · {ui("All relatives and generations")}
               </option>
               <option value="Fan">
                 {ui("Fan chart")} · {ui("Parents and their ancestors")}
@@ -535,25 +513,7 @@ export function Tree({
             type="button"
             aria-label={ui("Fit tree")}
             title={ui("Fit tree")}
-            onClick={() => {
-              if (branch) return selectBranch("");
-              fit();
-              if (chart) return;
-              const x = nodes.map((n) => direction * n.x),
-                width = Math.max(...x) - Math.min(...x) + 240;
-              const w = viewport.current!.clientWidth;
-              pose.current.k = Math.min(pose.current.k, w / width);
-              pose.current.x =
-                w / 2 -
-                (pose.current.k * (Math.max(...x) + Math.min(...x))) / 2;
-              pose.current.y =
-                viewport.current!.clientHeight / 2 -
-                (pose.current.k *
-                  (Math.max(...nodes.map((n) => n.y)) +
-                    Math.min(...nodes.map((n) => n.y)))) /
-                  2;
-              paint();
-            }}
+            onClick={resetCamera}
           >
             <Scan />
           </button>
@@ -618,43 +578,55 @@ export function Tree({
         ) : (
           <>
             <svg className="lines" width="1" height="1" aria-hidden="true">
-              {lines.map((l, i) => (
-                <path
+              {lines.map(({ parts, tone, members, underpass }, i) => (
+                <g
                   key={i}
                   transform={direction < 0 ? "scale(-1 1)" : undefined}
-                  d={l.path}
-                  strokeDasharray={l.weak ? "5 5" : undefined}
-                />
+                  data-tone={tone}
+                  data-trace={roles ? members.includes(tracing) : undefined}
+                  style={{ strokeWidth: Math.max(2, 1.15 / scale) }}
+                >
+                  {underpass !== undefined && (
+                    <path
+                      className="gap"
+                      d={parts
+                        .slice(underpass)
+                        .map((p) => p.path)
+                        .join(" ")}
+                      style={{ strokeWidth: Math.max(11, 5 / scale) }}
+                    />
+                  )}
+                  {parts.map((part, j) => (
+                    <path
+                      key={j}
+                      d={part.path}
+                      strokeDasharray={part.weak ? "5 6" : undefined}
+                    />
+                  ))}
+                </g>
               ))}
             </svg>
-            {nodes.map(({ id, x, y, expand }, i) => {
+            {nodes.map(({ id, x, y, tone, via }) => {
               const p = people.get(id)!;
+              const role = roles?.get(id);
               return (
                 <div
-                  key={i + id}
-                  className={
-                    "limb" + (phone && y === -368 ? " compactAncestor" : "")
-                  }
-                  data-generation={y}
-                  data-parents={
-                    (y === -184 &&
-                      g.relationships.some(
-                        (r) => r.kind === "parent" && r.to === id,
-                      )) ||
-                    undefined
-                  }
+                  key={id}
+                  className={"limb" + (phone ? " compactAncestor" : "")}
+                  data-name={scale < 0.46 ? p.name : undefined}
+                  data-tone={tone}
+                  data-trace={roles ? id === tracing || !!role : undefined}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "mouse" && !drag.current.size)
+                      trace(id);
+                  }}
+                  onPointerLeave={() => trace("")}
+                  onFocus={(e) => {
+                    if (e.target.matches(":focus-visible")) trace(id);
+                  }}
+                  onBlur={() => trace("")}
                   style={{ left: direction * x, top: y }}
                 >
-                  {expand && (
-                    <button
-                      type="button"
-                      className="ascend"
-                      aria-label={ui("See ancestors of") + " " + p.name}
-                      onClick={() => onFocus(p.id)}
-                    >
-                      <ChevronUp />
-                    </button>
-                  )}
                   <button
                     type="button"
                     className={
@@ -662,18 +634,42 @@ export function Tree({
                       (id === focus ? " chosen" : "") +
                       (tentative(p) ? " possible" : "")
                     }
+                    data-id={id}
                     onClick={() => pick("person", id)}
                   >
                     <Face portraits={portraits} id={id} />
-                    <strong dir="auto" title={p.name}>
+                    <strong
+                      dir="auto"
+                      title={scale >= 0.46 ? p.name : undefined}
+                    >
                       {p.name}
                     </strong>
-                    <small dir="ltr" title={years(p)}>
-                      {phone && y === -368 && !p.born && !p.died
-                        ? "?–?"
-                        : years(p).replace(/ – /g, "–")}
-                    </small>
+                    {role ? (
+                      <small className="kinship">
+                        {ui(role.title)}
+                        {role.weak ? " ?" : ""}
+                      </small>
+                    ) : (
+                      <small dir="ltr" title={years(p)}>
+                        {phone && !p.born && !p.died
+                          ? "?–?"
+                          : years(p).replace(/ – /g, "–")}
+                      </small>
+                    )}
                   </button>
+                  {via && (
+                    <button
+                      type="button"
+                      className="relationCaption"
+                      onClick={() => onFocus(via.id)}
+                      title={people.get(via.id)?.name}
+                    >
+                      <span>
+                        {via.weak ? "? " : ""}
+                        {ui(via.label)} · <bdi>{people.get(via.id)?.name}</bdi>
+                      </span>
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -692,8 +688,8 @@ export function Tree({
       )}
       {(chart?.sectors.some((s) => s.uncertain) ||
         preview?.arcs.some((s) => s.uncertain) ||
-        lines.some((l) => l.weak) ||
-        nodes.some((n) => tentative(people.get(n.id)!))) && (
+        lines.some((l) => l.parts.some((p) => p.weak)) ||
+        nodes.some((n) => n.via?.weak || tentative(people.get(n.id)!))) && (
         <div className="treeLegend">
           <i />
           {ui("Uncertain")}
