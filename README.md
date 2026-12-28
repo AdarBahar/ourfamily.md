@@ -78,6 +78,18 @@ The [research guide](starter/research.md) covers nine situations, from verifying
 
 New archives include the guide at `guides/research.md`. If you already have an archive, point your agent at `starter/research.md` in this checkout. No reimport is needed.
 
+### Find archives to try next
+
+An optional lookup uses [Dan Munz’s genealogy directory](https://gist.github.com/danmunz/85b7725536aed8730d5b7f25018d78c2). For example, compare passenger collections with the ship searches already logged in the practice archive.
+
+```sh
+npm run archives -- download
+npm run archives -- list
+npm run archives -- practice '{"question":"crossing","sections":["Italy","United States","Passenger"],"query":"passenger"}'
+```
+
+Only `download` contacts GitHub. It fetches a fixed revision, verifies its checksum and saves it under `~/.cache/ourfamily.md/`. Lookups run locally. No family files or search terms go to GitHub. The [research guide](starter/research.md#find-archives-to-try-next) explains how to check coverage and credit the contributors.
+
 ## What's in the folder?
 
 | File or directory | What it holds |
